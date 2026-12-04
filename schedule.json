@@ -10,6 +10,50 @@
     "shape": "4x4"
   },
   "weekdays": {
+    "sunday": {
+      "min_main": 30,
+      "max_main": 45,
+      "spread": 5,
+      "min_longest": 6,
+      "max_longest": 6,
+      "min_long_words": 1,
+      "max_long_words": 3
+    },
+    "monday": {
+      "min_main": 30,
+      "max_main": 45,
+      "spread": 5,
+      "min_longest": 6,
+      "max_longest": 6,
+      "min_long_words": 1,
+      "max_long_words": 3
+    },
+    "tuesday": {
+      "min_main": 30,
+      "max_main": 45,
+      "spread": 5,
+      "min_longest": 6,
+      "max_longest": 6,
+      "min_long_words": 1,
+      "max_long_words": 3
+    },
+    "wednesday": {
+      "min_main": 30,
+      "max_main": 45,
+      "spread": 5,
+      "min_longest": 6,
+      "max_longest": 6,
+      "min_long_words": 1,
+      "max_long_words": 3
+    },
+    "thursday": {
+      "min_main": 65,
+      "max_main": 90
+    },
+    "friday": {
+      "min_main": 65,
+      "max_main": 90
+    },
     "saturday": {
       "shape": [
         "heart",
@@ -38,7 +82,11 @@
       "theme": "savta"
     },
     "2026-10-27": {
-      "theme": "elections"
+      "theme": "elections",
+      "min_main": 40,
+      "max_main": 90,
+      "spread": 10,
+      "min_long_words": 2
     }
   }
 }

@@ -148,7 +148,9 @@ def _init(data_dir: str) -> None:
 def build_settings(plan: dict, lex: Lexicon) -> Settings:
     lib = load_shapes()
     shape = resolve_shape(plan["shape"], lib)
-    overrides = {k: v for k, v in plan.items() if k in TUNABLE}
+    # a library shape's own "settings" apply unless the plan sets the same key
+    own = lib.get(plan["shape"], {}).get("settings", {})
+    overrides = {k: v for k, v in {**own, **plan}.items() if k in TUNABLE}
     s = settings_for(shape, lex, **overrides)
     if plan.get("theme"):
         s = replace(s, theme=load_theme(plan["theme"]))
