@@ -50,7 +50,9 @@ Most specific wins: date > weekday > default. A list of shapes rotates week by w
 ```
 
 `X` = cell, `.` = gap. `python generate_days.py --shapes` draws them all. Irregular
-shapes calibrate their own word range.
+shapes calibrate their own word range. A shape can add its own `"settings"`
+(e.g. `"star": {..., "settings": {"max_main": 100}}` keeps the big shapes from
+getting crowded); the schedule and themes still override them.
 
 ## A new theme (`themes/<name>.json`)
 
