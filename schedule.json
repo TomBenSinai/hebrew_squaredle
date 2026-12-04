@@ -87,6 +87,30 @@
       "max_main": 90,
       "spread": 10,
       "min_long_words": 2
+    },
+    "2026-12-05": {
+      "theme": "hanukkah1"
+    },
+    "2026-12-06": {
+      "theme": "hanukkah2"
+    },
+    "2026-12-07": {
+      "theme": "hanukkah3"
+    },
+    "2026-12-08": {
+      "theme": "hanukkah4"
+    },
+    "2026-12-09": {
+      "theme": "hanukkah5"
+    },
+    "2026-12-10": {
+      "theme": "hanukkah6"
+    },
+    "2026-12-11": {
+      "theme": "hanukkah7"
+    },
+    "2026-12-12": {
+      "theme": "hanukkah8"
     }
   }
 }
