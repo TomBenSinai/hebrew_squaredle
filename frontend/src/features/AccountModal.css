@@ -105,6 +105,17 @@
 .acctinput:focus-visible { outline: 3px solid var(--cobalt); outline-offset: 2px; }
 .acctinput[aria-invalid] { border-color: var(--bad); }
 .acctform .btn { flex: 1 0 auto; padding-block: 10px; }
+/* first and last name side by side, the button on its own row under them */
+.acctinput.name { flex-basis: 7rem; text-align: start; }
+.acctnick .acctform .btn { flex-basis: 100%; }
+.acctkind { margin-top: 8px; }
+.acctkind .linkish { font-size: inherit; }
+/* the photo choice: a checkbox, the photo itself, and what it does */
+.acctphoto {
+  display: flex; align-items: center; gap: 10px;
+  margin-top: 12px; cursor: pointer; font-size: .95rem;
+}
+.acctphoto input { width: 20px; height: 20px; margin: 0; accent-color: var(--cobalt); flex: none; }
 
 /* after sending: an envelope that seals itself */
 .acctsent { padding-top: 10px; text-align: center; }
@@ -120,15 +131,6 @@
 
 .acctid { display: flex; align-items: center; gap: 14px; padding-top: 16px; }
 /* the initial on a lit tile */
-.acctavatar {
-  flex: none;
-  display: grid; place-items: center;
-  width: 58px; height: 58px;
-  border-radius: 10%;
-  background: var(--cobalt); color: var(--cobalt-ink);
-  box-shadow: var(--shadow);
-  font-family: var(--display); font-weight: 700; font-size: 1.9rem; line-height: 1;
-}
 .acctwho { display: grid; min-width: 0; }
 .acctwho b {
   font-family: var(--display); font-weight: 700; font-size: 1.3rem; line-height: 1.2;

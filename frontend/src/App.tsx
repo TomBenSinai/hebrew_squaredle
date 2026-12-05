@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api/client";
 import { Loader } from "./components";
-import type { DaysResponse } from "./api/types";
+import type { DaysResponse, User } from "./api/types";
 import { AccountModal } from "./features/AccountModal";
 import { ArchiveModal } from "./features/ArchiveModal";
 import { Board, boardVars } from "./features/Board";
@@ -92,10 +92,10 @@ export default function App() {
   if (!learned) return <div className="app"><Tutorial onDone={finishTutorial} /></div>;
   if (loadError || error) return <div className="app"><p className="status">לא הצלחנו לטעון את המשחק. נסו לרענן.</p></div>;
   if (!days || !game || !auth) return <div className="app"><div className="status"><Loader size="lg" /></div></div>;
-  const setNickname = (nickname: string | null) => setAuth(a => a && a.info.user
-    ? { ...a, info: { ...a.info, user: { ...a.info.user, nickname } } } : a);
+  const updateUser = (patch: Partial<User>) => setAuth(a => a && a.info.user
+    ? { ...a, info: { ...a.info, user: { ...a.info.user, ...patch } } } : a);
   return <Play days={days} refreshDays={refreshDays} game={game} setDate={setDate} auth={auth}
-    setNickname={setNickname} setMode={setMode} />;
+    updateUser={updateUser} setMode={setMode} />;
 }
 
 /** Days with anything found, on either board: a day played on both counts once. */
@@ -107,9 +107,9 @@ function savedDays(): number {
 /** Play has mounted once this page load: only then is a solved board a refresh after the win */
 let playMounted = false;
 
-function Play({ days, refreshDays, game, setDate, auth, setNickname, setMode }:
+function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
   { days: DaysResponse; refreshDays: () => void; game: Game; setDate: (d: string) => void; auth: AuthState;
-    setNickname: (nickname: string | null) => void; setMode: (m: Mode) => void }) {
+    updateUser: (patch: Partial<User>) => void; setMode: (m: Mode) => void }) {
   const { board, layout, found } = game;
   // ריבועוני: today's only, so no archive and no way back to today
   const mini = isMini(board.date);
@@ -268,7 +268,7 @@ function Play({ days, refreshDays, game, setDate, auth, setNickname, setMode }:
 
         {showLeadersNews && (
           <News to="leaders" onOpen={openLeaders} onDismiss={() => { markSeen("leaders"); setLeadersSeen(true); }}>
-            טבלת המובילים: מי מצא הכי הרבה מילים היום, ומי שומר על רצף הכי ארוך. בחרו כינוי והצטרפו.
+            טבלת המובילים: מי מצא הכי הרבה מילים היום, ומי שומר על רצף הכי ארוך. הוסיפו את השם שלכם והצטרפו.
           </News>
         )}
         <div className="tools">
@@ -306,7 +306,7 @@ function Play({ days, refreshDays, game, setDate, auth, setNickname, setMode }:
         onAccount={openAccount} />
       <AccountModal open={accountOpen} onClose={() => setAccountOpen(false)} auth={auth.info} notice={notice}
         savedDays={accountOpen ? savedDays() : 0}
-        onNickname={setNickname} />
+        onUser={updateUser} />
       <IntroModal intro={helpOpen || accountOpen || leadersOpen || finishOpen || miniCardOpen ? null : intros[0] ?? null} onClose={closeIntro} />
     </div>
   );

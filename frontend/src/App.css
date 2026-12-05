@@ -8,6 +8,7 @@
 }
 .play {
   min-height: 0;
+  min-width: 0;          /* nothing inside (a long score row) may widen the column past the screen */
   display: flex;
   flex-direction: column;
   gap: 10px;

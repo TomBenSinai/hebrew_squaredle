@@ -52,9 +52,12 @@ export const api = {
     emailVerify: (token: string) => post<{ user: User; newAccount: boolean }>("/auth/email/verify", { token }),
     /** Move this browser's anonymous progress into the account. */
     claim: (player: string) => post<{ moved: string[] }>("/auth/claim", {}, { "X-Player-Id": player }),
-    /** null takes the player off the leaderboard */
-    setNickname: (nickname: string | null) =>
-      request<{ nickname: string | null }>("/auth/nickname", { method: "PUT", body: JSON.stringify({ nickname }) }),
+    /** null takes the player off the leaderboard; a `real` name may be shared, a nickname is unique */
+    setNickname: (nickname: string | null, real = false) =>
+      request<{ nickname: string | null; real: boolean }>("/auth/nickname", { method: "PUT", body: JSON.stringify({ nickname, real }) }),
+    /** whether their Google photo shows on the leaderboard */
+    setShowPicture: (show: boolean) =>
+      request<{ showPicture: boolean }>("/auth/picture", { method: "PUT", body: JSON.stringify({ show }) }),
     logout: () => post<{ ok: true }>("/auth/logout", {}),
     deleteAccount: () => request<{ ok: true }>("/auth/me", { method: "DELETE", body: "{}" }),
   },

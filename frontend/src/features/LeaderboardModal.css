@@ -55,6 +55,9 @@
   font-family: var(--display); font-weight: 600; font-size: 1.1rem;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+/* the face and the name; the name gives way (ellipsis) when it's long */
+.leadwho { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.avatar.empty { background: none; border: 1.5px dashed var(--muted); opacity: .6; }
 .leadscore { color: var(--muted); font-size: .92rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .leadscore b { color: var(--ink); }
 .leadbonus { margin-inline-start: 6px; color: var(--amber); font-weight: 600; }

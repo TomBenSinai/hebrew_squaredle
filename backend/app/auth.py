@@ -8,7 +8,8 @@ them to every device.
   POST   /api/auth/email/start          {email} -> sends a login link (to /#login=<token>)
   POST   /api/auth/email/verify         {token} -> session cookie, the user, newAccount
   POST   /api/auth/claim                moves the X-Player-Id's progress into a new account, once
-  PUT    /api/auth/nickname             {nickname: str | null} -> on (or off) the leaderboard
+  PUT    /api/auth/nickname             {nickname: str | null, real?: bool} -> on (or off) the leaderboard
+  PUT    /api/auth/picture              {show: bool} -> the Google photo on the leaderboard, or not
   POST   /api/auth/logout
   DELETE /api/auth/me                   deletes the account and its progress
 
@@ -46,10 +47,12 @@ LOGIN_COOKIE = "ribuon_login"               # the Google login's state, between 
 EMAIL = re.compile(r"^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$")
 LINKS_PER_ADDRESS = 3                       # per EMAIL_TOKEN_TTL
 LINKS_PER_IP = 10                           # per hour
-# letters of any script, digits, and a few marks between them; no niqqud, emoji
-# or invisible direction marks, which could make two names look the same
-NICKNAME = re.compile(r"^[^\W_](?:[\w'\".\- ]*[^\W_])?$")
-NICKNAME_LEN = (2, 20)
+# letters of any script, digits, and a few marks between them (and a closing period,
+# as in "Tom B."); no niqqud, emoji or invisible direction marks
+NICKNAME = re.compile(r"^[^\W_](?:[\w'\".\- ]*[^\W_])?\.?$")
+NICKNAME_LEN = (2, 30)                      # room for a full name
+# Google's profile photos; anything else in the claim is dropped
+PICTURE = re.compile(r"^https://[a-z0-9-]+\.googleusercontent\.com/[^\s\"'<>]{1,500}$")
 
 
 class RateLimit:
@@ -94,7 +97,9 @@ def _clear_session(res: Response) -> None:
 
 
 def _public(user: dict | None) -> dict | None:
-    return {"name": user["name"], "email": user["email"], "nickname": user["nickname"]} if user else None
+    return {"name": user["name"], "email": user["email"], "nickname": user["nickname"],
+            "nicknameReal": user["name_real"], "picture": user["picture"],
+            "showPicture": user["show_picture"]} if user else None
 
 
 @router.get("/me")
@@ -146,8 +151,9 @@ async def google_callback(state: str = "", code: str = "", error: str = "",
         log.warning("google login failed: %s", e)
         return back("failed")
     verified = claims.get("email_verified") in (True, "true")
+    picture = str(claims.get("picture") or "")
     user = accounts().login("google", str(claims["sub"]), claims.get("email") if verified else None,
-                            str(claims.get("name") or "")[:80])
+                            str(claims.get("name") or "")[:80], picture if PICTURE.match(picture) else None)
     res = back("google")
     _set_session(res, user)
     return res
@@ -225,21 +231,38 @@ def claim(user: dict = Depends(require_user), anon: str = Depends(anon_player),
 
 class NicknameIn(BaseModel):
     nickname: str | None = Field(default=None, max_length=100)
+    real: bool = False                          # the player's real name: may be shared, unlike a nickname
 
 
 @router.put("/nickname")
 def set_nickname(body: NicknameIn, user: dict = Depends(require_user)):
-    """The name the leaderboard shows; null (or blank) takes the player off it."""
+    """The name the leaderboard shows; null (or blank) takes the player off it.
+    A real name (first and last; the app offers Google's) may be shared with
+    other players. A nickname is unique: 409 when it's anyone else's name."""
     nick = " ".join(unicodedata.normalize("NFC", body.nickname or "").split()) or None
+    real = body.real and nick is not None
     if nick is not None:
         lo, hi = NICKNAME_LEN
         if not (lo <= len(nick) <= hi and NICKNAME.match(nick)):
             raise HTTPException(422, "bad_nickname")
+        if real and sum(1 for w in nick.split() if any(ch.isalpha() for ch in w)) < 2:
+            raise HTTPException(422, "bad_real_name")     # first and last
     try:
-        accounts().set_nickname(user["id"], nick)
+        accounts().set_nickname(user["id"], nick, real)
     except NicknameTaken:
         raise HTTPException(409, "nickname_taken")
-    return {"nickname": nick}
+    return {"nickname": nick, "real": real}
+
+
+class PictureIn(BaseModel):
+    show: bool
+
+
+@router.put("/picture")
+def set_picture(body: PictureIn, user: dict = Depends(require_user)):
+    """Whether the player's Google photo shows next to their name on the leaderboard."""
+    accounts().set_show_picture(user["id"], body.show)
+    return {"showPicture": body.show}
 
 
 @router.post("/logout")

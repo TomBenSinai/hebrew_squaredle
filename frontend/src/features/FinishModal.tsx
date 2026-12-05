@@ -4,6 +4,7 @@ import type { DayRow, Leaderboard, MyPlace, PublicBoard, Ranked, User } from "..
 import { Button, Modal, SheetBody, ShareIcon, TrophyIcon } from "../components";
 import { playerId, progressStore } from "../state/progressStore";
 import { countText } from "../lib/scoring";
+import { Avatar } from "./Avatar";
 import "./FinishModal.css";
 import "./LeaderboardModal.css";
 
@@ -100,10 +101,11 @@ export function FinishModal({ open, onClose, board, bonus, isToday, user, onLead
           <div className="finishmissed">
             <p className="finishwould">המקום שלכם בטבלה שמור</p>
             <ol className="finishpeek leadlist" aria-label="טבלת המובילים של היום">
-              {peek(shown.day.top, missed).map(r => r === "me"
+              {peek(shown.day.top, missed).map((r, i) => r === "me"
                 ? <li key="me" className="leadrow ghost me">
                     <span className="leadrank">{missed.rank}</span>
-                    <span className="leadname">אתם <span className="leadtag">כאן הייתם</span></span>
+                    <span className="leadwho"><span className="avatar sm empty" aria-hidden="true" />
+                      <span className="leadname">אתם <span className="leadtag">כאן הייתם</span></span></span>
                     <span className="leadscore">
                       {missed.done ? <b>הושלם ✓</b> : <><b>{missed.main}</b>/{board.mainTotal}</>}
                       {missed.bonus > 0 && <span className="leadbonus">+{missed.bonus}</span>}
@@ -111,16 +113,16 @@ export function FinishModal({ open, onClose, board, bonus, isToday, user, onLead
                   </li>
                 : r === "gap"
                 ? <li key="gap" className="leadgap" aria-hidden="true">⋯</li>
-                : <li key={r.rank + r.name} className="leadrow">
+                : <li key={i} className="leadrow">
                     <span className="leadrank">{r.rank}</span>
-                    <bdi className="leadname">{r.name}</bdi>
+                    <span className="leadwho"><Avatar name={r.name} picture={r.picture} /><bdi className="leadname">{r.name}</bdi></span>
                     <span className="leadscore">
                       {r.done ? <b>הושלם ✓</b> : <><b>{r.main}</b>/{board.mainTotal}</>}
                       {r.bonus > 0 && <span className="leadbonus">+{r.bonus}</span>}
                     </span>
                   </li>)}
             </ol>
-            <Button onClick={onAccount}>{user ? "בחירת כינוי" : "להתחבר ולהופיע בטבלה"}</Button>
+            <Button onClick={onAccount}>{user ? "הוספת השם שלי" : "להתחבר ולהופיע בטבלה"}</Button>
           </div>
         )}
         {!isToday && <p className="finishfine">לוחות מהארכיון לא נכנסים לטבלת המובילים, אבל הם נשמרים אצלכם.</p>}

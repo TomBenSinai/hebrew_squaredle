@@ -30,7 +30,7 @@ board on the same day (Israel time).
 | המילים | Found words, grouped by length; theme words first; bonus words in their own section. Unfound words are never revealed; it only says how many are left |
 | ארכיון | Every past day with your progress; tap to play it. Future days stay hidden |
 | 🏆 | The leaderboard (shown only when login is on). See below |
-| Finish | Finding the last main word sends a gold wave across the board, then a card rains the board's letters as confetti: the words and bonus words found and, on today's board, the player's place and streak, and a button to the leaderboard. A player who isn't on the list gets a gold card instead: "אם הייתם מחוברים, הייתם במקום ה־N היום. לא חבל שלא תופיעו בטבלת המובילים?" (logged in without a nickname: "עם כינוי, ..."), with התחברות / בחירת כינוי as the main button. When the board still hides bonus words, a dashed amber box says how many are left, that grey letters can be part of them, and offers להמשיך לחפש (it closes the card); with all of them found it says so instead. An archive board says it doesn't count for the leaderboard |
+| Finish | Finding the last main word sends a gold wave across the board, then a card rains the board's letters as confetti: the words and bonus words found and, on today's board, the player's place and streak, and a button to the leaderboard. A player who isn't on the list gets a gold card instead: "אם הייתם מחוברים, הייתם במקום ה־N היום. לא חבל שלא תופיעו בטבלת המובילים?", with התחברות / הוספת השם שלי as the main button. When the board still hides bonus words, a dashed amber box says how many are left, that grey letters can be part of them, and offers להמשיך לחפש (it closes the card); with all of them found it says so instead. An archive board says it doesn't count for the leaderboard |
 | Tutorial | A first visit starts on this page instead of the game, in four steps on a practice board with gaps holding only שלום and מוצר: swipe שלום (and see מ turn into ם at the end); find מוצר after ש and ל grey out; open the word list from the counter and tap a word for its definition; then meet the rotate, archive and ? buttons (? holds all the rules) and go into the game. A small דילוג in the header skips it. Remembered as `ribuon:seen:tutorial` (older players' `ribuon:help-seen` counts too) |
 | ? | The rules, in the app's own words, from the header any time |
 | First-time cards | One card at a time, the first time a player meets each: a hint opening, a bonus word (what bonus words are, with גינה / גינת), a ★ theme word (what theme words are and where they show in the list). Remembered as `ribuon:seen:<name>` (`hint:<id>`, `bonus`, `theme`), falling back to `sessionStorage` and memory where `localStorage` can't be written |
@@ -49,7 +49,7 @@ account that already exists doesn't: that device drops its anonymous progress an
 shows the account's. From then on every device logged in to the account shares the
 same progress, merged word by word (a word found anywhere stays found).
 Logged in, the button shows the player's initial; it opens the account card:
-days saved, a nickname for the leaderboard, התנתקות (the progress stays in the account, this device starts afresh)
+days saved, the leaderboard name, התנתקות (the progress stays in the account, this device starts afresh)
 and מחיקת החשבון (deletes the account and its progress, after a confirmation).
 On a narrow phone viewing an archive day the button makes room for חזרה להיום and
 waits on today's page.
@@ -67,11 +67,17 @@ login note waits until this one is gone. It has two tabs:
   day's own board. A streak stays alive through yesterday until today is played.
 
 Only progress saved on the board's own day (Israel time) counts, so playing old days
-from the archive can't climb a ranking or fill a streak gap. Only accounts that chose
-a nickname (in the account card: 2–20 letters or digits, unique) are listed, top 50.
+from the archive can't climb a ranking or fill a streak gap. Only accounts that gave
+a name are listed, top 50. Right after a login that has none, the card asks for it:
+first and last name, filled in from Google's name (an email login starts empty), or
+"או כינוי במקום" for a nickname. Nothing is listed until the player saves. Real names
+may repeat, the way real people's do; a nickname is unique: it may not match anyone
+else's name, however it's cased, spaced or punctuated (`accounts.name_key`). Names are
+2–30 letters or digits. A Google account's photo shows beside the name (others get
+their initial), unless the player unticks "להציג את התמונה שלי" in the card.
 Everyone else still sees the place they would have, as a dashed "כאן הייתם" row put
-into the list where they'd rank, and a button to log in or pick a nickname. Clearing
-the nickname takes the player off the list.
+into the list where they'd rank, and a button to log in or add their name. Clearing
+the name takes the player off the list.
 
 ## How everyone did
 

@@ -3,6 +3,7 @@ import { api, ApiError } from "../api/client";
 import type { AuthInfo, User } from "../api/types";
 import { Button, GoogleLogo, Modal, SheetBody } from "../components";
 import { deleteAccount, logOut, NotSyncedError, type AuthNotice } from "../state/auth";
+import { Avatar } from "./Avatar";
 import "./AccountModal.css";
 
 interface Props {
@@ -12,8 +13,8 @@ interface Props {
   notice: AuthNotice | null;
   /** days this device has progress on */
   savedDays: number;
-  /** the leaderboard name was changed (null: taken off it) */
-  onNickname: (nickname: string | null) => void;
+  /** the player changed how the leaderboard shows them (name, photo) */
+  onUser: (patch: Partial<User>) => void;
 }
 
 const NOTICES: Record<AuthNotice, { text: string; bad?: boolean }> = {
@@ -25,19 +26,21 @@ const NOTICES: Record<AuthNotice, { text: string; bad?: boolean }> = {
 };
 
 /** Log in to keep progress on every device, or, logged in, the account itself. */
-export function AccountModal({ open, onClose, auth, notice, savedDays, onNickname }: Props) {
+export function AccountModal({ open, onClose, auth, notice, savedDays, onUser }: Props) {
   const note = notice && NOTICES[notice];
-  // a brand-new account is asked for its leaderboard name first, once
-  const [skipped, setSkipped] = useState(false);
-  const askName = notice === "welcome" && !!auth.user && !auth.user.nickname && !skipped;
+  // just logged in without a leaderboard name: asked for it first, once (saving it,
+  // skipping or later clearing it goes to the account card)
+  const [askName, setAskName] = useState(() => (notice === "welcome" || notice === "welcome-back")
+    && !!auth.user && !auth.user.nickname);
   return (
     <Modal open={open} onClose={onClose} title={auth.user ? "החשבון" : "התחברות"} sheetClassName="acctcard">
       <SheetBody className="acctbody">
         {note && <p className={"acctnote" + (note.bad ? " bad" : "")} role="status">{note.text}</p>}
-        {askName
-          ? <NamePrompt onSaved={onNickname} onSkip={() => setSkipped(true)} />
+        {askName && auth.user
+          ? <NamePrompt user={auth.user}
+              onUser={patch => { if (patch.nickname) setAskName(false); onUser(patch); }} onSkip={() => setAskName(false)} />
           : auth.user
-          ? <SignedIn user={auth.user} savedDays={savedDays} onNickname={onNickname} />
+          ? <SignedIn user={auth.user} savedDays={savedDays} onUser={onUser} />
           : <SignIn providers={auth.providers} />}
       </SheetBody>
     </Modal>
@@ -190,13 +193,12 @@ function Envelope() {
 
 // --- logged in -----------------------------------------------------------------
 
-function SignedIn({ user, savedDays, onNickname }:
-  { user: User; savedDays: number; onNickname: (nickname: string | null) => void }) {
+function SignedIn({ user, savedDays, onUser }:
+  { user: User; savedDays: number; onUser: (patch: Partial<User>) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const shown = user.name || user.email || "";
-  const initial = [...shown.trim()][0]?.toUpperCase() ?? "?";
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -214,7 +216,7 @@ function SignedIn({ user, savedDays, onNickname }:
   return (
     <>
       <div className="acctid" style={{ "--i": 0 } as CSSProperties}>
-        <span className="acctavatar" aria-hidden="true">{initial}</span>
+        <Avatar name={shown} picture={user.picture} size="lg" />
         <div className="acctwho">
           <b>{shown}</b>
           {user.name && user.email && <span dir="ltr">{user.email}</span>}
@@ -226,7 +228,7 @@ function SignedIn({ user, savedDays, onNickname }:
         <span>{savedDays === 1 ? "יום שמור בחשבון" : "ימים שמורים בחשבון"}, ומחכים לכם בכל מכשיר שתתחברו ממנו.</span>
       </div>
 
-      <Nickname current={user.nickname} onSaved={onNickname} />
+      <Nickname user={user} onUser={onUser} />
 
       {error && <p className="accterr" role="alert">{error}</p>}
 
@@ -253,17 +255,19 @@ function SignedIn({ user, savedDays, onNickname }:
 }
 
 /**
- * Just made the account: before anything else, the name to show on the
- * leaderboard. Saving it or skipping goes on to the account card.
+ * Just logged in without a leaderboard name yet: before anything else, how to
+ * appear on it, their real name (Google's, when there is one) or a nickname,
+ * and their photo or not. Saving or skipping goes on to the account card.
  */
-function NamePrompt({ onSaved, onSkip }: { onSaved: (nickname: string | null) => void; onSkip: () => void }) {
+function NamePrompt({ user, onUser, onSkip }:
+  { user: User; onUser: (patch: Partial<User>) => void; onSkip: () => void }) {
   return (
     <div className="acctwelcome">
-      <h3 className="accthead" style={{ "--i": 0 } as CSSProperties}>איך תרצו להופיע בטבלת המובילים?</h3>
+      <h3 className="accthead" style={{ "--i": 0 } as CSSProperties}>איך תופיעו בטבלת המובילים?</h3>
       <p className="acctfine" style={{ "--i": 1 } as CSSProperties}>
-        הכינוי גלוי לכל השחקנים. אפשר לשנות אותו מתי שרוצים בכרטיס החשבון.
+        עם השם שלכם חברים יזהו אתכם. הוא גלוי לכל השחקנים, ואפשר לשנות אותו מתי שרוצים בכרטיס החשבון.
       </p>
-      <Nickname current={null} onSaved={onSaved} bare />
+      <Nickname user={user} onUser={onUser} bare />
       <button type="button" className="linkish muted acctskip" style={{ "--i": 3 } as CSSProperties}
         onClick={onSkip}>אולי אחר כך</button>
     </div>
@@ -271,29 +275,49 @@ function NamePrompt({ onSaved, onSkip }: { onSaved: (nickname: string | null) =>
 }
 
 const NICK_ERRORS: Record<string, string> = {
-  bad_nickname: "כינוי הוא 2 עד 20 אותיות או ספרות (אפשר גם רווח, נקודה, מקף או גרש), בלי ניקוד ואמוג'י.",
+  bad_nickname: "שם הוא 2 עד 30 אותיות או ספרות (אפשר גם רווח, נקודה, מקף או גרש), בלי ניקוד ואמוג'י.",
+  bad_real_name: "צריך שם פרטי ושם משפחה.",
   nickname_taken: "הכינוי הזה כבר תפוס. נסו אחר.",
 };
 
-/** The name the leaderboard shows; without one the player stays off it. */
-function Nickname({ current, onSaved, bare }:
-  { current: string | null; onSaved: (nickname: string | null) => void;
+/** A name split into the two fields: the first word, and the rest as the last name. */
+function splitName(name: string): [string, string] {
+  const [first = "", ...rest] = name.trim().split(/\s+/);
+  return [first, rest.join(" ")];
+}
+
+/**
+ * The name the leaderboard shows; without one the player stays off it. Either
+ * their real name, first and last (filled in from Google), which others may
+ * share, or a nickname, which no one else may have. And whether their photo
+ * shows beside it.
+ */
+function Nickname({ user, onUser, bare }:
+  { user: User; onUser: (patch: Partial<User>) => void;
     /** in the name prompt: no label or note, its own heading says it */
     bare?: boolean }) {
-  const [value, setValue] = useState(current ?? "");
+  const current = user.nickname, currentReal = !!current && user.nicknameReal;
+  const suggestion = () => splitName(cleanSuggestion(user.name));
+  const [mode, setMode] = useState<"real" | "nick">(current && !currentReal ? "nick" : "real");
+  const [[first, last], setName] = useState(() => currentReal ? splitName(current) : suggestion());
+  const [nick, setNick] = useState(current && !currentReal ? current : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
-  const save = async (nickname: string | null) => {
+  const save = async (nickname: string | null, real: boolean) => {
     setBusy(true);
     setError(null);
     setSaved(false);
     try {
-      const r = await api.auth.setNickname(nickname);
-      setValue(r.nickname ?? "");
+      const r = await api.auth.setNickname(nickname, real);
+      if (!r.nickname) {                        // off the list: offer the name again
+        setMode("real");
+        setName(suggestion());
+        setNick("");
+      }
       setSaved(true);
-      onSaved(r.nickname);
+      onUser({ nickname: r.nickname, nicknameReal: r.real });
     } catch (err) {
       setError(err instanceof ApiError && err.detail && NICK_ERRORS[err.detail]
         ? NICK_ERRORS[err.detail] : "אין חיבור לשרת. נסו שוב בעוד רגע.");
@@ -301,25 +325,78 @@ function Nickname({ current, onSaved, bare }:
       setBusy(false);
     }
   };
-  const submit = (e: FormEvent) => { e.preventDefault(); if (value.trim()) save(value); };
-  const changed = value.trim() !== (current ?? "");
+  const real = mode === "real";
+  const value = (real ? `${first.trim()} ${last.trim()}` : nick).trim().split(/\s+/).join(" ");
+  const ready = real ? !!first.trim() && !!last.trim() : !!value;
+  const changed = value !== (current ?? "") || real !== currentReal;
+  const submit = (e: FormEvent) => { e.preventDefault(); if (ready && changed) save(value, real); };
+  const touched = () => { setSaved(false); setError(null); };
+  const field = {
+    className: "acctinput name", dir: "auto",
+    "aria-invalid": !!error || undefined, "aria-describedby": error ? "acct-nick-err" : undefined,
+  } as const;
 
   return (
     <div className="acctnick" style={{ "--i": 2 } as CSSProperties}>
-      {!bare && <label className="acctlabel" htmlFor="acct-nick">כינוי בטבלת המובילים</label>}
-      <form className="acctform" onSubmit={submit} noValidate>
-        <input id="acct-nick" aria-label={bare ? "כינוי בטבלת המובילים" : undefined} className="acctinput" maxLength={20} autoComplete="nickname" placeholder="למשל: מלכת המילים"
-          value={value} onChange={e => { setValue(e.target.value); setSaved(false); }}
-          aria-invalid={!!error || undefined} aria-describedby={error ? "acct-nick-err" : undefined} />
-        <Button type="submit" disabled={busy || !value.trim() || !changed}>{busy ? "שומרים…" : "שמירה"}</Button>
+      {!bare && <span className="acctlabel" id="acct-nick">השם בטבלת המובילים</span>}
+      <form className="acctform" onSubmit={submit} noValidate aria-labelledby={bare ? undefined : "acct-nick"}>
+        {real ? <>
+          <input {...field} aria-label="שם פרטי" placeholder="שם פרטי" autoComplete="given-name" maxLength={20}
+            value={first} onChange={e => { setName([e.target.value, last]); touched(); }} />
+          <input {...field} aria-label="שם משפחה" placeholder="שם משפחה" autoComplete="family-name" maxLength={20}
+            value={last} onChange={e => { setName([first, e.target.value]); touched(); }} />
+        </> : (
+          <input {...field} aria-label="כינוי" placeholder="כינוי, למשל: מלכת המילים" autoComplete="nickname" maxLength={30}
+            value={nick} onChange={e => { setNick(e.target.value); touched(); }} />
+        )}
+        <Button type="submit" disabled={busy || !ready || !changed}>{busy ? "שומרים…" : "שמירה"}</Button>
       </form>
       {error && <p id="acct-nick-err" className="accterr" role="alert">{error}</p>}
+      <p className="acctfine acctkind">
+        {real ? "כמה שחקנים יכולים להופיע באותו שם. " : "כינוי הוא רק שלכם: אף אחד אחר לא יוכל לבחור אותו. "}
+        <button type="button" className="linkish muted" onClick={() => { setMode(real ? "nick" : "real"); touched(); }}>
+          {real ? "או כינוי במקום" : "בעצם, עם השם שלי"}
+        </button>
+      </p>
+      <PhotoChoice user={user} onUser={onUser} />
       {!bare && <p className="acctfine" role="status">
         {saved && current ? "נשמר. כך תופיעו בטבלה." : saved ? "הוסרתם מהטבלה." : current
-          ? <>הכינוי גלוי לכל השחקנים.{" "}
-              <button type="button" className="linkish muted" onClick={() => save(null)} disabled={busy}>הסרה מהטבלה</button></>
-          : "בלי כינוי לא תופיעו בטבלה. הכינוי גלוי לכל השחקנים."}
+          ? <>השם גלוי לכל השחקנים.{" "}
+              <button type="button" className="linkish muted" onClick={() => save(null, false)} disabled={busy}>הסרה מהטבלה</button></>
+          : "בלי שם לא תופיעו בטבלה. השם גלוי לכל השחקנים."}
       </p>}
     </div>
   );
+}
+
+/** Their Google photo beside their name on the leaderboard, or not (none for an email login). */
+function PhotoChoice({ user, onUser }: { user: User; onUser: (patch: Partial<User>) => void }) {
+  const [error, setError] = useState(false);
+  if (!user.picture) return null;
+  const toggle = async (show: boolean) => {
+    setError(false);
+    onUser({ showPicture: show });              // at once; put back if the server says no
+    try {
+      await api.auth.setShowPicture(show);
+    } catch {
+      onUser({ showPicture: !show });
+      setError(true);
+    }
+  };
+  return (
+    <>
+      <label className="acctphoto">
+        <input type="checkbox" checked={user.showPicture} onChange={e => toggle(e.target.checked)} />
+        <Avatar name={user.name} picture={user.picture} />
+        <span>להציג את התמונה שלי מ־Google בטבלה</span>
+      </label>
+      {error && <p className="accterr" role="alert">אין חיבור לשרת. נסו שוב בעוד רגע.</p>}
+    </>
+  );
+}
+
+/** The account's name, if it's one the leaderboard would take (an email address isn't). */
+function cleanSuggestion(name: string): string {
+  if (name.includes("@")) return "";
+  return name.normalize("NFC").replace(/[^\p{L}\p{N}' .-]/gu, "").replace(/\s+/g, " ").trim();
 }

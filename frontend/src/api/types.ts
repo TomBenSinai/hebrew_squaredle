@@ -96,6 +96,12 @@ export interface User {
   email: string | null;
   /** the name the leaderboard shows; null: not on it */
   nickname: string | null;
+  /** that name is their real one (first and last), which others may share; else a nickname, unique */
+  nicknameReal: boolean;
+  /** Google's photo of them (null for an email login) */
+  picture: string | null;
+  /** the photo shows next to their name on the leaderboard */
+  showPicture: boolean;
 }
 
 export interface AuthInfo {
@@ -111,6 +117,8 @@ export interface Ranked {
   /** place, shared by equal rows */
   rank: number;
   name: string;
+  /** their photo, if they have one and show it */
+  picture?: string | null;
   /** this row is the asking player's */
   me: boolean;
 }
