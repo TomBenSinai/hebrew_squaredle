@@ -24,6 +24,22 @@
    and grow the header. With the compact calendar below, the pills fit one line
    from 320px up. flex-wrap only guards against a future label wider than the row. */
 .headbtns { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; flex-shrink: 0; }
+.headfull { display: contents; }
+
+/* Too many pills for the width squeeze the name and date: account, help and theme
+   fold into one menu (SideMenu). Four pills fold below 500px, three below 380px.
+   The "new" note under the header then points at the menu, the row's last pill. */
+.headbtns .menupill { display: none; }
+@media (max-width: 499px) {
+  .masthead.fold4 .headfull { display: none; }
+  .masthead.fold4 .menupill { display: inline-flex; }
+  .play:has(.masthead.fold4) .news.to-acct::before { inset-inline-end: 13px; }
+}
+@media (max-width: 379px) {
+  .masthead.fold3 .headfull { display: none; }
+  .masthead.fold3 .menupill { display: inline-flex; }
+  .play:has(.masthead.fold3) .news.to-acct::before { inset-inline-end: 13px; }
+}
 
 /* not opened yet: an amber dot on the trophy */
 .pill.leaders.new::before {
@@ -95,13 +111,9 @@
 }
 .gamelock .lock-icon { width: 10px; height: 10px; }
 
-/* A fourth pill leaves the name less room on the narrowest phones */
-@media (max-width: 359px) { .masthead h1 { font-size: 1.3rem; } }
 
 /* ריבועוני: the name's last letter, the diminutive, is the board's amber */
 .mini-yod { color: var(--amber-fill); }
 
 /* Hanukkah: the day's hanukkiah after the name */
 .brandlamp { height: 1.2em; margin-inline-start: .25em; vertical-align: -.2em; margin-block: -.2em; }
-/* on the narrowest phones the name has ~92px beside four pills: a smaller lamp keeps it inside */
-@media (max-width: 359px) { .brandlamp { height: .9em; margin-inline-start: .12em; vertical-align: -.05em; } }

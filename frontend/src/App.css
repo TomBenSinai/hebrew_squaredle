@@ -95,16 +95,106 @@
   background-size: 22.6px 100%, auto;
 }
 
-/* Hanukkah: the spin button is a dreidel that twirls on its tip and lands on its next side */
-.tools .dreidel { display: flex; transform-origin: 50% 95%; }
-.tools .dreidel.spinning { animation: dreidel .9s cubic-bezier(.3, .6, .4, 1); }
-@keyframes dreidel {
-  0% { transform: rotate(0) scaleX(1); }
-  12% { transform: rotate(-12deg) scaleX(.25); }
-  25% { transform: rotate(9deg) scaleX(1); }
-  38% { transform: rotate(-9deg) scaleX(.25); }
-  52% { transform: rotate(7deg) scaleX(1); }
-  66% { transform: rotate(-5deg) scaleX(.4); }
-  82% { transform: rotate(3deg) scaleX(1); }
-  100% { transform: rotate(0) scaleX(1); }
+/* Hanukkah: the spin button is a small 3D dreidel (SpinButton.tsx). Each press it
+   twirls fast, slows and wobbles, falls on its side showing its next letter, then
+   stands back up. The motion runs on registered custom properties so that each part
+   can ease on its own, and the sides are lit from the spin angle with cos(). */
+@property --spin { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
+@property --p { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
+@property --t { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
+.tools .dreidel {
+  --yaw: -24deg;          /* at rest it stands a little turned, so it reads as solid */
+  --gold: #F0B43A;
+  position: relative;
+  width: 34px; height: 34px;
+  perspective: 110px;
+  perspective-origin: 50% 40%;
+}
+.tools .dreidel i { position: absolute; display: block; font-style: normal; }
+.tools .dreidel .dr-cam, .tools .dreidel .dr-tilt, .tools .dreidel .dr-spin { transform-style: preserve-3d; }
+/* seen from a little above, so the top shows */
+.tools .dreidel .dr-cam { position: absolute; inset: 0; transform-origin: 50% 30px; transform: rotateX(-16deg); }
+/* the point stays on the ground (y = 30px); it slides back as the body falls so the
+   fallen dreidel stays in the circle. --p turns the lean around (the wobble) without
+   turning the dreidel itself. */
+.tools .dreidel .dr-tilt {
+  position: absolute; left: 10px; top: 5px; width: 14px; height: 25px;
+  transform-origin: 50% 100%;
+  transform: translateX(calc(-15px * sin(var(--t))))
+    rotateY(var(--p)) rotateZ(var(--t)) rotateY(calc(-1 * var(--p)));
+}
+.tools .dreidel .dr-spin {
+  position: absolute; inset: 0;
+  transform: rotateY(calc(var(--land) + var(--spin) + var(--yaw)));
+}
+/* a side's light: brightest when it faces the front left */
+.tools .dreidel .dr-side, .tools .dreidel .dr-point, .tools .dreidel .dr-stem {
+  --lit: max(0, cos(var(--land) + var(--spin) + var(--yaw) + var(--i, 0) * 90deg + 30deg));
+  backface-visibility: hidden;
+}
+.tools .dreidel .dr-side {
+  left: 0; top: 5px; width: 14px; height: 12px;
+  transform: rotateY(calc(var(--i) * 90deg)) translateZ(7px);
+  background: linear-gradient(#FFD878, var(--gold) 40%, #C98A17);
+  box-shadow: inset 0 0 0 .6px #8A5A0A;
+  filter: brightness(calc(.5 + .62 * var(--lit)));
+  color: #3A2200;
+  font: 800 9.5px/12px var(--display); text-align: center;
+}
+/* the point: four triangles leaning in to meet under the middle (8px down) */
+.tools .dreidel .dr-point {
+  left: 0; top: 17px; width: 14px; height: 10.63px;
+  transform-origin: 50% 0;
+  transform: rotateY(calc(var(--i) * 90deg)) translateZ(7px) rotateX(-41.2deg);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  background: linear-gradient(#D9961F, #9C6610);
+  filter: brightness(calc(.45 + .6 * var(--lit)));
+}
+.tools .dreidel .dr-cap {
+  left: 0; top: -2px; width: 14px; height: 14px;
+  transform: rotateX(90deg);
+  background: #FFE2A0;
+  box-shadow: inset 0 0 0 .6px #8A5A0A;
+}
+.tools .dreidel .dr-stem {
+  left: 5.5px; top: -.5px; width: 3px; height: 6px;
+  border-radius: 1.5px 1.5px 0 0;
+  transform: rotateY(calc(var(--i, 0) * 90deg));
+  backface-visibility: visible;
+  background: #B87A12;
+  filter: brightness(calc(.7 + .5 * var(--lit)));
+}
+/* a soft shadow on the ground that stretches under the body as it falls */
+.tools .dreidel .dr-shadow {
+  left: 17px; top: 30px; height: 4px;
+  width: calc(8px + 16px * sin(var(--t)));
+  transform: translate(calc(-50% + 3px * sin(var(--t))), -50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, .35), transparent);
+}
+.tools .dreidel.spinning {
+  animation: dr-spin 2.4s cubic-bezier(.3, .6, .4, 1), dr-wobble 2.4s linear, dr-tilt 2.4s linear;
+}
+@keyframes dr-spin {
+  from { --spin: 1530deg; animation-timing-function: cubic-bezier(.3, .6, .4, 1); }
+  62%, to { --spin: 0deg; }
+}
+@keyframes dr-wobble {
+  from { --p: 0deg; animation-timing-function: cubic-bezier(.55, 0, 1, .9); }
+  62%, to { --p: -720deg; }
+}
+@keyframes dr-tilt {
+  from { --t: 0deg; }
+  25% { --t: 3deg; }
+  45% { --t: 8deg; animation-timing-function: ease-in; }
+  54% { --t: 17deg; animation-timing-function: cubic-bezier(.5, 0, 1, .7); }
+  62% { --t: 70deg; animation-timing-function: ease-out; }
+  66% { --t: 58deg; animation-timing-function: ease-in; }
+  70% { --t: 70deg; animation-timing-function: ease-out; }
+  73% { --t: 65deg; animation-timing-function: ease-in; }
+  76%, 87% { --t: 70deg; animation-timing-function: cubic-bezier(.5, 0, .3, 1.35); }
+  to { --t: 0deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tools .dreidel.spinning { animation: none; }
 }

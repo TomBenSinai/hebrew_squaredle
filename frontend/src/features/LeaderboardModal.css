@@ -45,23 +45,31 @@
   font-family: var(--display); font-weight: 800; font-size: 1.15rem; line-height: 1;
   text-align: center; font-variant-numeric: tabular-nums; color: var(--muted);
 }
-/* the first three on tiles, gold first */
-.leadrow.p1 .leadrank, .leadrow.p2 .leadrank, .leadrow.p3 .leadrank {
-  display: grid; place-items: center; width: 1.9em; height: 1.9em; border-radius: 10%;
-  font-size: 1rem; color: var(--ink); background: var(--cobalt-soft);
+/* the first three: the number in full ink, the leader's in gold with a small crown */
+.leadrow.p1 .leadrank, .leadrow.p2 .leadrank, .leadrow.p3 .leadrank { color: var(--ink); font-size: 1.3rem; }
+.leadrow.p1 .leadrank { position: relative; color: var(--amber-fill); }
+.leadrow.p1 .leadrank::before {
+  content: ""; position: absolute; left: 50%; bottom: calc(100% + 2px);
+  width: 14px; height: 8px; transform: translateX(-50%);
+  background: currentColor;
+  clip-path: polygon(0 100%, 0 15%, 25% 55%, 50% 0, 75% 55%, 100% 15%, 100% 100%);
 }
-.leadrow.p1 .leadrank { background: var(--amber-fill); color: #111111; }
 .leadname {
   font-family: var(--display); font-weight: 600; font-size: 1.1rem;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 /* the face and the name; the name gives way (ellipsis) when it's long */
-.leadwho { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.avatar.empty { background: none; border: 1.5px dashed var(--muted); opacity: .6; }
+.leadwho { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.avatar.empty { background: none; box-shadow: none; border: 1.5px dashed var(--muted); opacity: .6; }
 .leadscore { color: var(--muted); font-size: .92rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .leadscore b { color: var(--ink); }
 .leadbonus { margin-inline-start: 6px; color: var(--amber); font-weight: 600; }
-.leadrow.me { background: var(--cobalt-soft); border-radius: 8px; padding-inline: 10px; border-bottom-color: transparent; }
+/* the player's own row: its highlight reaches 6px past the list on each side, so
+   the rank, face, name and score stay in line with every other row */
+.leadrow.me {
+  background: var(--cobalt-soft); border-radius: 8px; border-bottom-color: transparent;
+  margin-inline: -6px; padding-inline: 10px;
+}
 .leadrow.me:not(.ghost) .leadname::after { content: " (אתם)"; color: var(--muted); font-weight: 400; font-size: .9rem; }
 
 /* the player's place while not on the list: a row like the rest, in its spot,

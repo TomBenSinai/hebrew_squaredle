@@ -5,6 +5,7 @@ import { shortDate, weekday } from "../lib/dates";
 import { boardDate } from "../lib/mini";
 import { useTheme } from "../lib/theme";
 import { Hanukkiah } from "./Hanukkiah";
+import { MenuPill } from "./SideMenu";
 import "./Masthead.css";
 
 interface Props {
@@ -21,15 +22,24 @@ interface Props {
 
 export function Masthead({ day, isToday, skin, onHelp, account, mini }: Props) {
   const lamp = skin?.name === "hanukkah" && skin.day ? <Hanukkiah lit={skin.day} className="brandlamp" decorative /> : null;
+  // account, help and theme: their own pills, or one menu when the header is too
+  // narrow for them all (Masthead.css); the switch between boards always stays out
+  const folding = <>
+    <span className="headfull">
+      {account && <AccountPill user={account.user} onClick={account.onOpen} />}
+      <HelpPill onClick={onHelp} />
+      <ThemePill />
+    </span>
+    <MenuPill account={account} onHelp={onHelp} />
+  </>;
+  const count = (withSwitch: boolean) => (withSwitch ? 1 : 0) + (account ? 1 : 0) + 2;
   if (mini?.on) {
     return (
       <MastheadFrame live title={<>ריבועונ<span className="mini-yod">י</span>{lamp}</>} when={<>
         <b>היום</b>{` ${shortDate(boardDate(day.date))} · 3×3`}
-      </>}>
+      </>} fold={count(true)}>
         <GameSwitch to="ריבועון" n={4} onClick={mini.onSwitch} />
-        {account && <AccountPill user={account.user} onClick={account.onOpen} />}
-        <HelpPill onClick={onHelp} />
-        <ThemePill />
+        {folding}
       </MastheadFrame>
     );
   }
@@ -39,11 +49,9 @@ export function Masthead({ day, isToday, skin, onHelp, account, mini }: Props) {
       {` ${shortDate(day.date)} · לוח ${day.number}`}
       {day.shapeName && <> · <span className="shape" title="צורת הלוח"><ShapeIcon />{day.shapeName}</span></>}
       {day.theme && <Chip>★ {day.theme}</Chip>}
-    </>}>
+    </>} fold={count(!!mini)}>
       {mini && <GameSwitch to="ריבועוני" n={3} locked={mini.locked} onClick={mini.onSwitch} />}
-      {account && <AccountPill user={account.user} onClick={account.onOpen} />}
-      <HelpPill onClick={onHelp} />
-      <ThemePill />
+      {folding}
     </MastheadFrame>
   );
 }
@@ -64,10 +72,12 @@ function GameSwitch({ to, n, locked, onClick }: { to: string; n: 3 | 4; locked?:
 }
 
 /** The header itself, shared with the tutorial: the name, a line under it, and buttons. */
-export function MastheadFrame({ when, live, title = "ריבועון", children }:
-  { when: ReactNode; live?: boolean; title?: ReactNode; children: ReactNode }) {
+export function MastheadFrame({ when, live, title = "ריבועון", fold, children }:
+  { when: ReactNode; live?: boolean; title?: ReactNode; children: ReactNode;
+    /** how many pills the header holds unfolded: with 3 or more, a narrow screen folds them into a menu */
+    fold?: number }) {
   return (
-    <header className="masthead">
+    <header className={"masthead" + (fold && fold >= 3 ? ` fold${Math.min(fold, 4)}` : "")}>
       <div className="brand">
         <h1>{title}</h1>
         <div className="when" aria-live={live ? "polite" : undefined}>{when}</div>
