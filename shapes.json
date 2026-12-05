@@ -12,5 +12,7 @@
   "tall":    {"title": "גבוה",    "mask": ["XXX", "XXX", "XXX", "XXX", "XXX", "XXX"]},
   "stairs":  {"title": "מדרגות",  "mask": ["XX....", "XXX...", ".XXX..", "..XXX.", "...XXX", "....XX"]},
   "star":    {"title": "מגן דוד", "mask": ["...X...", "..XXX..", "XXXXXXX", ".XXXXX.", "XXXXXXX", "..XXX..", "...X..."], "settings": {"max_main": 100}},
-  "hourglass": {"title": "שעון חול", "mask": ["XXXXX", ".XXX.", "..X..", ".XXX.", "XXXXX"]}
+  "hourglass": {"title": "שעון חול", "mask": ["XXXXX", ".XXX.", "..X..", ".XXX.", "XXXXX"]},
+  "dreidel": {"title": "סביבון", "mask": ["..X..", "XXXXX", "XXXXX", "XXXXX", ".XXX.", "..X.."]},
+  "hanukkiah": {"title": "חנוכייה", "mask": ["X.X.X.X", "XXXXXXX", ".XXXXX.", "..XXX..", "...X...", ".XXXXX."]}
 }

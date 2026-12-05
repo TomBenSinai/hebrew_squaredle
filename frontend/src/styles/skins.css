@@ -1,0 +1,68 @@
+/*
+ * Skins: a day's look, set as <html data-skin> by hooks/useSkin.ts from the
+ * board's theme ("skin" in themes/*.json). Each skin restates the tokens of
+ * tokens.css for light and dark, in the same three blocks (light, system dark
+ * unless the player picked light, picked dark). Loaded after tokens.css, so a
+ * skin wins over the plain tokens.
+ */
+
+/* ---------------------------------------------------------------- Hanukkah
+   A winter night in blue and white, lit by gold: navy ink on pale blue by day,
+   cream on midnight in the dark, and a swiped tile glows like a candle. */
+:root[data-skin="hanukkah"] {
+  --ground: #E9EEF8;
+  --paper: #FFFFFF;
+  --ink: #10225A;
+  --muted: #56628A;
+  --line: #C9D2E8;
+  --cobalt: #1C3F9E;
+  --cobalt-ink: #FFFFFF;
+  --cobalt-soft: #D9E2F6;
+  --amber: #9A6400;
+  --amber-fill: #E8A82A;
+  --amber-soft: #F8EBC6;
+  --glow: rgba(232, 168, 42, .55);
+  --sky: rgba(28, 63, 158, .10);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-skin="hanukkah"]:not([data-theme="light"]) {
+    --ground: #060C22;
+    --paper: #111B3C;
+    --ink: #F5EEDA;
+    --muted: #97A1C2;
+    --line: #26325E;
+    --cobalt: #F5EEDA;
+    --cobalt-ink: #0A1230;
+    --cobalt-soft: #2A3768;
+    --amber: #F3BE52;
+    --amber-fill: #F3BE52;
+    --amber-soft: #3D3016;
+    --glow: rgba(243, 190, 82, .6);
+    --sky: rgba(243, 190, 82, .10);
+  }
+}
+:root[data-skin="hanukkah"][data-theme="dark"] {
+  --ground: #060C22;
+  --paper: #111B3C;
+  --ink: #F5EEDA;
+  --muted: #97A1C2;
+  --line: #26325E;
+  --cobalt: #F5EEDA;
+  --cobalt-ink: #0A1230;
+  --cobalt-soft: #2A3768;
+  --amber: #F3BE52;
+  --amber-fill: #F3BE52;
+  --amber-soft: #3D3016;
+  --glow: rgba(243, 190, 82, .6);
+  --sky: rgba(243, 190, 82, .10);
+}
+
+/* candlelight from the top of the page */
+:root[data-skin="hanukkah"] body {
+  background: radial-gradient(120% 55% at 50% -12%, var(--sky), transparent 70%) var(--ground) fixed;
+}
+:root[data-skin="hanukkah"] .masthead { border-bottom-color: var(--amber-fill); }
+/* a swiped tile burns: a gold ring and a soft glow */
+:root[data-skin="hanukkah"] .tile.on {
+  box-shadow: 0 0 0 2px var(--amber-fill), 0 0 18px -3px var(--glow);
+}

@@ -1,14 +1,17 @@
 import type { ReactNode } from "react";
 import { CalendarIcon, Chip, GridIcon, LockIcon, MoonIcon, PersonIcon, Pill, ShapeIcon, ShareIcon, SunIcon, TrophyIcon } from "../components";
-import type { DaySummary, User } from "../api/types";
+import type { DaySummary, Skin, User } from "../api/types";
 import { shortDate, weekday } from "../lib/dates";
 import { boardDate } from "../lib/mini";
 import { useTheme } from "../lib/theme";
+import { Hanukkiah } from "./Hanukkiah";
 import "./Masthead.css";
 
 interface Props {
   day: DaySummary;
   isToday: boolean;
+  /** the day's look: Hanukkah adds a hanukkiah with the day's candles beside the name */
+  skin?: Skin | null;
   onHelp: () => void;
   /** undefined: login is off, so no account button */
   account?: { user: User | null; onOpen: () => void };
@@ -16,10 +19,11 @@ interface Props {
   mini?: { on: boolean; locked: boolean; onSwitch: () => void };
 }
 
-export function Masthead({ day, isToday, onHelp, account, mini }: Props) {
+export function Masthead({ day, isToday, skin, onHelp, account, mini }: Props) {
+  const lamp = skin?.name === "hanukkah" && skin.day ? <Hanukkiah lit={skin.day} className="brandlamp" decorative /> : null;
   if (mini?.on) {
     return (
-      <MastheadFrame live title={<>ריבועונ<span className="mini-yod">י</span></>} when={<>
+      <MastheadFrame live title={<>ריבועונ<span className="mini-yod">י</span>{lamp}</>} when={<>
         <b>היום</b>{` ${shortDate(boardDate(day.date))} · 3×3`}
       </>}>
         <GameSwitch to="ריבועון" n={4} onClick={mini.onSwitch} />
@@ -30,7 +34,7 @@ export function Masthead({ day, isToday, onHelp, account, mini }: Props) {
     );
   }
   return (
-    <MastheadFrame live when={<>
+    <MastheadFrame live title={<>ריבועון{lamp}</>} when={<>
       {isToday ? <b>היום</b> : <><b>ארכיון</b> · {weekday(day.date)}</>}
       {` ${shortDate(day.date)} · לוח ${day.number}`}
       {day.shapeName && <> · <span className="shape" title="צורת הלוח"><ShapeIcon />{day.shapeName}</span></>}

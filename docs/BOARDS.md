@@ -72,6 +72,14 @@ getting crowded); the schedule and themes still override them.
 - `min_words`: at least this many theme words on the board.
 - `settings`: any generation setting for this theme's days.
 - `shape`: default shape for the theme (a date entry can override).
+- `skin` (optional): a look for the theme's days, e.g. `{"name": "hanukkah", "day": 3, "gift": true}`
+  (blue and gold, a hanukkiah with 3 candles beside the name, and a dreidel for the
+  spin button). `"gift": true` adds דמי חנוכה: one free main word per player, from
+  the top of the word list: a random one, or, once the reveal hint shows the missing
+  words, the one they pick (big board only). It is read from
+  the theme file when the board is served, not stored on the board, so it can be
+  added to days already made without regenerating them. Skins live in
+  `frontend/src/styles/skins.css`; that day's ריבועוני wears the same one.
 
 Then: `python generate_days.py --date 2026-09-19 --theme yomkippur`.
 

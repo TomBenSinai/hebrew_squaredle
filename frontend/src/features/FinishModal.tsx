@@ -4,6 +4,9 @@ import type { DayRow, Leaderboard, MyPlace, PublicBoard, Ranked, User } from "..
 import { Button, Modal, SheetBody, ShareIcon, TrophyIcon } from "../components";
 import { playerId, progressStore } from "../state/progressStore";
 import { countText } from "../lib/scoring";
+import { Avatar } from "./Avatar";
+import { Hanukkiah } from "./Hanukkiah";
+import { NIGHTS } from "../lib/hanukkah";
 import "./FinishModal.css";
 import "./LeaderboardModal.css";
 
@@ -22,6 +25,8 @@ interface Props {
   onShare: () => void;
   /** the board is ריבועוני (no number, no leaderboard) */
   mini?: boolean;
+  /** a Hanukkah board: which of the eight (by day) this player has solved */
+  hanukkah?: number[];
 }
 
 const CONFETTI = 30;
@@ -32,7 +37,7 @@ const COLORS = ["var(--amber-fill)", "var(--cobalt)", "var(--hint-sort)", "var(-
  * The board is solved: a shower of the board's own letters, what the player
  * found, and on today's board their place and streak.
  */
-export function FinishModal({ open, onClose, board, bonus, isToday, user, onLeaders, onAccount, onShare, mini }: Props) {
+export function FinishModal({ open, onClose, board, bonus, isToday, user, onLeaders, onAccount, onShare, mini, hanukkah }: Props) {
   const [lead, setLead] = useState<Leaderboard | null>(null);
   // a flag, not the callback: the parent makes a new one each render, which would refetch
   const hasLeaders = !!onLeaders;
@@ -89,6 +94,8 @@ export function FinishModal({ open, onClose, board, bonus, isToday, user, onLead
           <span className="finishsharecta"><ShareIcon />שתפו את התוצאה</span>
         </button>
 
+        {hanukkah && <EightCandles solved={hanukkah} listed={!!user?.nickname} />}
+
         {board.bonusTotal > 0 && (bonusLeft > 0
           ? <p className="finishbonus">
               {bonusLeft === 1 ? "נשארה עוד מילת בונוס אחת" : <>נשארו עוד <b>{countText(bonusLeft)}</b> מילות בונוס</>}
@@ -100,10 +107,11 @@ export function FinishModal({ open, onClose, board, bonus, isToday, user, onLead
           <div className="finishmissed">
             <p className="finishwould">המקום שלכם בטבלה שמור</p>
             <ol className="finishpeek leadlist" aria-label="טבלת המובילים של היום">
-              {peek(shown.day.top, missed).map(r => r === "me"
+              {peek(shown.day.top, missed).map((r, i) => r === "me"
                 ? <li key="me" className="leadrow ghost me">
                     <span className="leadrank">{missed.rank}</span>
-                    <span className="leadname">אתם <span className="leadtag">כאן הייתם</span></span>
+                    <span className="leadwho"><span className="avatar sm empty" aria-hidden="true" />
+                      <span className="leadname">אתם <span className="leadtag">כאן הייתם</span></span></span>
                     <span className="leadscore">
                       {missed.done ? <b>הושלם ✓</b> : <><b>{missed.main}</b>/{board.mainTotal}</>}
                       {missed.bonus > 0 && <span className="leadbonus">+{missed.bonus}</span>}
@@ -111,16 +119,16 @@ export function FinishModal({ open, onClose, board, bonus, isToday, user, onLead
                   </li>
                 : r === "gap"
                 ? <li key="gap" className="leadgap" aria-hidden="true">⋯</li>
-                : <li key={r.rank + r.name} className="leadrow">
+                : <li key={i} className="leadrow">
                     <span className="leadrank">{r.rank}</span>
-                    <bdi className="leadname">{r.name}</bdi>
+                    <span className="leadwho"><Avatar name={r.name} picture={r.picture} /><bdi className="leadname">{r.name}</bdi></span>
                     <span className="leadscore">
                       {r.done ? <b>הושלם ✓</b> : <><b>{r.main}</b>/{board.mainTotal}</>}
                       {r.bonus > 0 && <span className="leadbonus">+{r.bonus}</span>}
                     </span>
                   </li>)}
             </ol>
-            <Button onClick={onAccount}>{user ? "בחירת כינוי" : "להתחבר ולהופיע בטבלה"}</Button>
+            <Button onClick={onAccount}>{user ? "הוספת השם שלי" : "להתחבר ולהופיע בטבלה"}</Button>
           </div>
         )}
         {!isToday && <p className="finishfine">לוחות מהארכיון לא נכנסים לטבלת המובילים, אבל הם נשמרים אצלכם.</p>}
@@ -133,6 +141,27 @@ export function FinishModal({ open, onClose, board, bonus, isToday, user, onLead
         </div>
       </SheetBody>
     </Modal>
+  );
+}
+
+/**
+ * שמונה נרות: each Hanukkah board solved lights its own candle. All eight
+ * earn the badge, shown beside the name on the leaderboard too.
+ */
+function EightCandles({ solved, listed }: { solved: number[]; listed: boolean }) {
+  const n = solved.length, all = n >= NIGHTS;
+  return (
+    <div className={"finishcandles" + (all ? " all" : "")}>
+      <Hanukkiah lit={solved} className="finishlamp"
+        label={all ? "כל שמונת הנרות דולקים" : `${n} מתוך ${NIGHTS} נרות דולקים`} />
+      <p>
+        {all
+          ? <><b>שמונה נרות!</b> השלמתם את כל {NIGHTS} לוחות החנוכה. נס גדול היה פה!{" "}
+            {listed ? "האות שלכם מופיע ליד השם בטבלת המובילים." : "התחברו והוסיפו את השם שלכם, והאות יופיע לידו בטבלת המובילים."}</>
+          : <><b>הדלקתם {n === 1 ? "נר אחד" : `${n} נרות`} מתוך {NIGHTS}</b>. כל לוח חנוכה שמסיימים מדליק נר, ומי שמשלים את כל
+            ה־{NIGHTS} מקבל אות מיוחד. לוחות שפספסתם מחכים בארכיון.</>}
+      </p>
+    </div>
   );
 }
 

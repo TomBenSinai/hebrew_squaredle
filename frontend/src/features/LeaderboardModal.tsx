@@ -3,6 +3,8 @@ import { api } from "../api/client";
 import type { DayRow, Leaderboard, MyPlace, Ranked, StreakRow, User } from "../api/types";
 import { Button, GridIcon, Loader, Modal, SheetBody } from "../components";
 import { playerId, progressStore } from "../state/progressStore";
+import { Avatar } from "./Avatar";
+import { Hanukkiah } from "./Hanukkiah";
 import "./LeaderboardModal.css";
 
 interface Props {
@@ -46,7 +48,7 @@ export function LeaderboardModal({ open, onClose, date, mini, startMini, user, o
       .then(() => api.leaderboard(board, playerId(), ctl.signal))
       .then(setData, () => { if (!ctl.signal.aborted) setFailed(true); });
     return () => ctl.abort();
-  }, [open, board, user?.nickname]);
+  }, [open, board, user?.nickname, user?.nicknameReal, user?.showPicture]);
 
   const part = data?.[tab];
   return (
@@ -80,7 +82,7 @@ export function LeaderboardModal({ open, onClose, date, mini, startMini, user, o
         {!failed && !data && <div className="leadempty"><Loader /></div>}
         {data && part && (part.top.length || part.me
           ? <ol className="leadlist" role="tabpanel">
-              {withMe(part.top, part.me, user?.nickname ?? "").map((r, k) => r === GAP
+              {withMe(part.top, part.me, user).map((r, k) => r === GAP
                 ? <li key="gap" className="leadgap" aria-hidden="true">⋯</li>
                 : <Row key={k} row={r} index={k}>{tab === "day"
                     ? <DayScore row={r as Ranked & DayRow} total={data.day.mainTotal} />
@@ -116,9 +118,10 @@ const GAP = "gap" as const;
  * place number comes after them: their place counts only the rows ahead, so
  * that row is level with them or behind.
  */
-function withMe(top: Ranked[], me: MyPlace | null, name: string): (ListRow | typeof GAP)[] {
+function withMe(top: Ranked[], me: MyPlace | null, user: User | null): (ListRow | typeof GAP)[] {
   if (!me || top.some(r => r.me)) return top;
-  const row: ListRow = { ...me, name, me: true, ghost: !me.listed };
+  const row: ListRow = { ...me, name: user?.nickname ?? "", picture: user?.showPicture ? user.picture : null,
+    me: true, ghost: !me.listed };
   const at = top.filter(r => r.rank < me.rank).length;
   if (at === top.length && top.length && top[top.length - 1].rank + 1 < me.rank) return [...top, GAP, row];
   return [...top.slice(0, at), row, ...top.slice(at)];
@@ -129,9 +132,15 @@ function Row({ row, index, children }: { row: ListRow; index: number; children: 
     <li className={"leadrow" + (row.me ? " me" : "") + (row.ghost ? " ghost" : "") + (row.rank <= 3 ? ` p${row.rank}` : "")}
       style={{ "--i": Math.min(index, 16) } as CSSProperties}>
       <span className="leadrank">{row.rank}</span>
-      {row.ghost
-        ? <span className="leadname">אתם <span className="leadtag">כאן הייתם</span></span>
-        : <bdi className="leadname">{row.name}</bdi>}
+      <span className="leadwho">
+        {row.ghost
+          ? <><span className="avatar sm empty" aria-hidden="true" />
+              <span className="leadname">אתם <span className="leadtag">כאן הייתם</span></span></>
+          : <><Avatar name={row.name} picture={row.picture} /><bdi className="leadname">{row.name}</bdi>
+              {row.badges?.includes("hanukkah") && (
+                <Hanukkiah lit={8} className="leadbadge" label="שמונה נרות: השלים/ה את כל לוחות החנוכה" />
+              )}</>}
+      </span>
       <span className="leadscore">{children}</span>
     </li>
   );
@@ -155,9 +164,9 @@ function JoinHint({ user, onAccount }: { user: User | null; onAccount: () => voi
   return (
     <div className="leadjoin">
       <p className="leadfine">
-        {user ? "בחרו כינוי בכרטיס החשבון כדי להופיע בטבלה." : "התחברו ובחרו כינוי כדי להופיע בטבלה."}
+        {user ? "הוסיפו את השם שלכם בכרטיס החשבון כדי להופיע בטבלה." : "התחברו והוסיפו את השם שלכם כדי להופיע בטבלה."}
       </p>
-      <Button variant="primary" onClick={onAccount}>{user ? "בחירת כינוי" : "התחברות"}</Button>
+      <Button variant="primary" onClick={onAccount}>{user ? "הוספת השם שלי" : "התחברות"}</Button>
     </div>
   );
 }

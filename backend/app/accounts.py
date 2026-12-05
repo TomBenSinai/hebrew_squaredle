@@ -32,7 +32,10 @@ CREATE TABLE IF NOT EXISTS users (
     email       TEXT UNIQUE,                 -- lowercase; NULL when not verified
     name        TEXT NOT NULL DEFAULT '',
     created_at  INTEGER NOT NULL,
-    nickname    TEXT                         -- shown on the leaderboard; NULL = stays off it
+    nickname    TEXT,                        -- shown on the leaderboard; NULL = stays off it
+    name_real   INTEGER NOT NULL DEFAULT 0,  -- the nickname is the player's real name (may repeat)
+    picture     TEXT,                        -- Google's photo URL, refreshed at each Google login
+    show_picture INTEGER NOT NULL DEFAULT 1  -- the photo goes on the leaderboard
 );
 CREATE TABLE IF NOT EXISTS identities (
     provider    TEXT NOT NULL,               -- 'google' | 'email'
@@ -72,8 +75,19 @@ class NicknameTaken(Exception):
     pass
 
 
+_FINALS = str.maketrans("ךםןףץ", "כמנפצ")
+
+
+def name_key(name: str) -> str:
+    """What makes two leaderboard names the same: letters and digits only, any case,
+    final letters folded ("Dani Cohen", "dani-cohen" and "dani cohen." are one)."""
+    return "".join(ch for ch in name.casefold().translate(_FINALS) if ch.isalnum())
+
+
 def _user(row: sqlite3.Row | None) -> dict | None:
-    return ({"id": row["id"], "email": row["email"], "name": row["name"], "nickname": row["nickname"]}
+    return ({"id": row["id"], "email": row["email"], "name": row["name"], "nickname": row["nickname"],
+             "name_real": bool(row["name_real"]), "picture": row["picture"],
+             "show_picture": bool(row["show_picture"])}
             if row else None)
 
 
@@ -89,10 +103,13 @@ class AccountRepo:
             db.executescript(SCHEMA)
             if "made_user" not in {r["name"] for r in db.execute("PRAGMA table_info(sessions)")}:
                 db.execute("ALTER TABLE sessions ADD COLUMN made_user INTEGER NOT NULL DEFAULT 0")
-            if "nickname" not in {r["name"] for r in db.execute("PRAGMA table_info(users)")}:
-                db.execute("ALTER TABLE users ADD COLUMN nickname TEXT")
-            # one player per name, however it's cased (NOCASE folds Latin letters only)
-            db.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_nickname ON users(nickname COLLATE NOCASE)")
+            cols = {r["name"] for r in db.execute("PRAGMA table_info(users)")}
+            for col, decl in [("nickname", "TEXT"), ("name_real", "INTEGER NOT NULL DEFAULT 0"),
+                              ("picture", "TEXT"), ("show_picture", "INTEGER NOT NULL DEFAULT 1")]:
+                if col not in cols:
+                    db.execute(f"ALTER TABLE users ADD COLUMN {col} {decl}")
+            # every name used to be unique; now real names may repeat, so the check is in set_nickname
+            db.execute("DROP INDEX IF EXISTS users_nickname")
 
     def now(self) -> int:
         return int(self._clock())
@@ -108,11 +125,12 @@ class AccountRepo:
         with self._tx() as db:
             return _user(db.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone())
 
-    def login(self, provider: str, subject: str, email: str | None, name: str = "") -> dict:
+    def login(self, provider: str, subject: str, email: str | None, name: str = "",
+              picture: str | None = None) -> dict:
         """The user behind this identity, made on first login. A verified `email`
         (pass None when the provider didn't verify it) joins an existing user
         with that address, whichever way they logged in before. "new" says
-        whether this login made the user."""
+        whether this login made the user. A `picture` replaces the stored one."""
         email = email.lower() if email else None
         with self._tx() as db:
             row = db.execute("SELECT u.* FROM identities i JOIN users u ON u.id = i.user_id "
@@ -128,24 +146,37 @@ class AccountRepo:
                        (provider, subject, row["id"]))
             if name and not row["name"]:
                 db.execute("UPDATE users SET name = ? WHERE id = ?", (name, row["id"]))
+            if picture:
+                db.execute("UPDATE users SET picture = ? WHERE id = ?", (picture, row["id"]))
             return {**self._fresh_user(db, row["id"]), "new": new}
 
     @staticmethod
     def _fresh_user(db: sqlite3.Connection, user_id: int) -> dict:
         return _user(db.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone())
 
-    def set_nickname(self, user_id: int, nickname: str | None) -> None:
-        """None takes the user off the leaderboard. Raises NicknameTaken."""
+    def set_nickname(self, user_id: int, nickname: str | None, real: bool = False) -> None:
+        """The leaderboard name; None takes the user off it. A `real` name may be
+        shared, as real names are; a nickname may not match anyone else's name
+        (see name_key): raises NicknameTaken."""
         with self._tx() as db:
-            try:
-                db.execute("UPDATE users SET nickname = ? WHERE id = ?", (nickname, user_id))
-            except sqlite3.IntegrityError:
-                raise NicknameTaken(nickname)
+            if nickname is not None and not real:
+                key = name_key(nickname)
+                for r in db.execute("SELECT nickname FROM users WHERE nickname IS NOT NULL AND id != ?", (user_id,)):
+                    if name_key(r["nickname"]) == key:
+                        raise NicknameTaken(nickname)
+            db.execute("UPDATE users SET nickname = ?, name_real = ? WHERE id = ?",
+                       (nickname, int(real and nickname is not None), user_id))
 
-    def nicknames(self) -> dict[int, str]:
-        """Every user on the leaderboard: id -> nickname."""
+    def set_show_picture(self, user_id: int, show: bool) -> None:
         with self._tx() as db:
-            return {r["id"]: r["nickname"] for r in db.execute("SELECT id, nickname FROM users WHERE nickname IS NOT NULL")}
+            db.execute("UPDATE users SET show_picture = ? WHERE id = ?", (int(show), user_id))
+
+    def listed(self) -> dict[int, dict]:
+        """Every user on the leaderboard: id -> {name, picture}; picture is None
+        without one, or when they chose not to show it."""
+        with self._tx() as db:
+            return {r["id"]: {"name": r["nickname"], "picture": r["picture"] if r["show_picture"] else None}
+                    for r in db.execute("SELECT id, nickname, picture, show_picture FROM users WHERE nickname IS NOT NULL")}
 
     def delete_user(self, user_id: int) -> None:
         """The user, their identities and sessions (progress is ProgressRepo's)."""

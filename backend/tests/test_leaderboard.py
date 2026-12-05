@@ -5,7 +5,10 @@
 
 from __future__ import annotations
 
+import sqlite3
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from fastapi.testclient import TestClient
@@ -219,23 +222,122 @@ class TestNickname(LeaderboardBase):
     def test_shown_in_me_and_cleared_by_null(self):
         c = self.player("a@example.com", "  דני   כהן ")
         self.assertEqual(self.me(c)["nickname"], "דני כהן")
-        self.assertEqual(c.put("/api/auth/nickname", json={"nickname": None}).json(), {"nickname": None})
+        self.assertEqual(c.put("/api/auth/nickname", json={"nickname": None}).json(), {"nickname": None, "real": False})
         self.assertIsNone(self.me(c)["nickname"])
 
     def test_bad_names_are_refused(self):
         c = self.player("a@example.com", None)
-        for bad in ["x", "a" * 21, "שלום!", "-אבג", "a‏b", "תּום"]:
+        for bad in ["x", "a" * 31, "שלום!", "-אבג", "דנה..", "דנה .", "a‏b", "תּום"]:
             with self.subTest(nickname=bad):
                 r = c.put("/api/auth/nickname", json={"nickname": bad})
                 self.assertEqual((r.status_code, r.json()["detail"]), (422, "bad_nickname"))
 
-    def test_taken_whatever_the_case(self):
-        self.player("a@example.com", "Tom")
-        c = self.player("b@example.com", None)
-        r = c.put("/api/auth/nickname", json={"nickname": "tom"})
-        self.assertEqual((r.status_code, r.json()["detail"]), (409, "nickname_taken"))
-        self.assertEqual(c.put("/api/auth/nickname", json={"nickname": "תום"}).status_code, 200)
+    def test_real_names_and_nicknames(self):
+        c = self.player("a@example.com", None)
+        for good in ["דני כהן", "אנה מריה לוי-רוזנברג", "Tom Ben-Sinai", "מלכת המילים", "תום", "חן", "Tom B.", "דנה כ."]:
+            with self.subTest(nickname=good):
+                self.assertEqual(c.put("/api/auth/nickname", json={"nickname": good}).json(), {"nickname": good, "real": False})
 
+    def nick(self, c: TestClient, name: str, real: bool = False) -> int:
+        return c.put("/api/auth/nickname", json={"nickname": name, "real": real}).status_code
+
+    def test_real_names_may_repeat(self):
+        a, b = self.player("a@example.com", None), self.player("b@example.com", None)
+        self.assertEqual((self.nick(a, "דני כהן", real=True), self.nick(b, "דני כהן", real=True)), (200, 200))
+        self.assertTrue(self.me(b)["nicknameReal"])
+        self.put(a, D1, words(D1, 3))
+        self.put(b, D1, words(D1, 2))
+        self.assertEqual(self.names(self.board(a)["day"]), [(1, "דני כהן"), (2, "דני כהן")])
+        self.assertEqual([r["me"] for r in self.board(b)["day"]["top"]], [False, True])
+
+    def test_a_real_name_is_first_and_last(self):
+        r = self.player("a@example.com", None).put("/api/auth/nickname", json={"nickname": "דני", "real": True})
+        self.assertEqual((r.status_code, r.json()["detail"]), (422, "bad_real_name"))
+
+    def test_nicknames_are_unique(self):
+        self.player("a@example.com", "Queen Bee")
+        self.player("b@example.com", None).put("/api/auth/nickname", json={"nickname": "דני כהן", "real": True})
+        c = self.player("c@example.com", None)
+        # however it's cased, spaced or punctuated, with or without final letters
+        for taken in ["queen bee", "QueenBee", "Queen-Bee.", "דני-כהן", "דני כהנ"]:
+            with self.subTest(nickname=taken):
+                r = c.put("/api/auth/nickname", json={"nickname": taken})
+                self.assertEqual((r.status_code, r.json()["detail"]), (409, "nickname_taken"))
+        self.assertEqual(self.nick(c, "Queen Bea"), 200)
+
+    def test_a_real_name_may_match_a_nickname(self):
+        self.player("a@example.com", "דני כהן")
+        self.assertEqual(self.nick(self.player("b@example.com", None), "דני כהן", real=True), 200)
+
+    def test_keeping_your_own_nickname_is_not_taken(self):
+        c = self.player("a@example.com", "Queen Bee")
+        self.assertEqual(self.nick(c, "queen bee"), 200)
+        self.assertEqual(self.nick(c, "Queen Bee", real=True), 200)       # and back to a nickname
+        self.assertEqual(self.nick(c, "Queen Bee"), 200)
+        self.assertFalse(self.me(c)["nicknameReal"])
+
+    def test_an_old_unique_index_is_dropped(self):
+        # databases from before real names carry a unique index on every name, and no new columns
+        from app.accounts import AccountRepo
+        path = Path(tempfile.mkdtemp()) / "old.db"
+        db = sqlite3.connect(path)
+        db.executescript("CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT UNIQUE, name TEXT NOT NULL DEFAULT '', "
+                         "created_at INTEGER NOT NULL, nickname TEXT);"
+                         "CREATE UNIQUE INDEX users_nickname ON users(nickname COLLATE NOCASE);"
+                         "INSERT INTO users (email, created_at, nickname) VALUES ('old@x.com', 0, 'Dana');")
+        db.close()
+        repo = AccountRepo(path)
+        old = repo.get_user(1)
+        self.assertEqual((old["nickname"], old["name_real"], old["show_picture"]), ("Dana", False, True))
+        b = repo.login("email", "b@x.com", "b@x.com")
+        repo.set_nickname(b["id"], "dana", real=True)
+        self.assertEqual(sorted(w["name"] for w in repo.listed().values()), ["Dana", "dana"])
+
+
+class TestPicture(LeaderboardBase):
+    PHOTO = "https://lh3.googleusercontent.com/a/ACg8ocK-abc=s96-c"
+
+    def google_player(self, **claims) -> TestClient:
+        c = self.client()
+        self.google_login(c, **claims)
+        self.assertEqual(c.put("/api/auth/nickname", json={"nickname": "Tom Cohen", "real": True}).status_code, 200)
+        self.put(c, D1, words(D1, 2))
+        return c
+
+    def test_googles_photo_is_on_the_board_until_hidden(self):
+        c = self.google_player(picture=self.PHOTO)
+        self.assertEqual((self.me(c)["picture"], self.me(c)["showPicture"]), (self.PHOTO, True))
+        self.assertEqual(self.board(c)["day"]["top"][0]["picture"], self.PHOTO)
+        self.assertEqual(self.board(c, D1)["streaks"]["top"][0]["picture"], self.PHOTO)
+        self.assertEqual(c.put("/api/auth/picture", json={"show": False}).json(), {"showPicture": False})
+        self.assertIsNone(self.board(c)["day"]["top"][0]["picture"])
+        self.assertEqual(self.me(c)["picture"], self.PHOTO)          # still theirs, just not shown
+        c.put("/api/auth/picture", json={"show": True})
+        self.assertEqual(self.board(c)["day"]["top"][0]["picture"], self.PHOTO)
+
+    def test_a_new_google_login_brings_the_new_photo(self):
+        c = self.google_player(picture=self.PHOTO)
+        self.google_login(c, picture=self.PHOTO + "2")
+        self.assertEqual(self.me(c)["picture"], self.PHOTO + "2")
+
+    def test_only_googles_photos_are_kept(self):
+        for bad in ["http://lh3.googleusercontent.com/a/x", "https://evil.example/a.png",
+                    "https://lh3.googleusercontent.com.evil.example/a", "javascript:alert(1)"]:
+            with self.subTest(picture=bad):
+                c = self.client()
+                self.google_login(c, picture=bad)
+                self.assertIsNone(self.me(c)["picture"])
+
+    def test_email_players_have_none(self):
+        c = self.player("a@example.com", "Queen Bee")
+        self.put(c, D1, words(D1, 1))
+        self.assertIsNone(self.board(c)["day"]["top"][0]["picture"])
+
+    def test_needs_an_account(self):
+        self.assertEqual(self.client().put("/api/auth/picture", json={"show": False}).status_code, 401)
+
+
+class TestNicknameAuth(LeaderboardBase):
     def test_needs_an_account(self):
         r = self.client().put("/api/auth/nickname", json={"nickname": "anon"})
         self.assertEqual(r.status_code, 401)

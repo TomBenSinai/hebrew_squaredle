@@ -5,6 +5,8 @@ export interface DaySummary {
   number: number;
   shapeName: string;
   theme: string | null;
+  /** the day's look, from its theme (styles/skins.css); missing from older APIs */
+  skin?: Skin | null;
   mainTotal: number;
   mainLetters: number;
 }
@@ -22,9 +24,23 @@ export interface PublicBoard extends DaySummary {
   groups: { length: number; total: number }[];
   bonusTotal: number;
   themeTotal: number;
+  /** the day gives each player one free main word (Hanukkah's דמי חנוכה); missing from older APIs */
+  gift?: boolean;
   /** the words hashed, for checking swipes locally (lib/answers.ts); missing from older APIs */
   salt?: string;
   answers?: Answer[];
+}
+
+/** The day's free word, from POST /boards/{date}/gift. */
+export type GiftResult = Extract<CheckResult, { word: string }> & {
+  /** this player had it already (another device, or a tap that went twice) */
+  again: boolean;
+};
+
+export interface Skin {
+  name: string;
+  /** which day of a holiday, e.g. how many Hanukkah candles burn */
+  day?: number;
 }
 
 export interface Answer {
@@ -67,6 +83,8 @@ export interface FoundWord {
   w: string;
   cat: Category;
   theme?: boolean;
+  /** given, not found: the day's דמי חנוכה (kept on this device only) */
+  gift?: boolean;
 }
 
 export interface DayProgress {
@@ -96,6 +114,12 @@ export interface User {
   email: string | null;
   /** the name the leaderboard shows; null: not on it */
   nickname: string | null;
+  /** that name is their real one (first and last), which others may share; else a nickname, unique */
+  nicknameReal: boolean;
+  /** Google's photo of them (null for an email login) */
+  picture: string | null;
+  /** the photo shows next to their name on the leaderboard */
+  showPicture: boolean;
 }
 
 export interface AuthInfo {
@@ -111,8 +135,12 @@ export interface Ranked {
   /** place, shared by equal rows */
   rank: number;
   name: string;
+  /** their photo, if they have one and show it */
+  picture?: string | null;
   /** this row is the asking player's */
   me: boolean;
+  /** achievements shown beside the name, e.g. "hanukkah" (all eight Hanukkah boards solved) */
+  badges?: string[];
 }
 
 /** The asking player, listed or not, placed among the listed. */

@@ -13,6 +13,8 @@ BOARDS_DIR = Path(os.environ.get("RIBUON_BOARDS", REPO_ROOT / "boards" / "daily"
 # ריבועוני, the small daily board for logged-in players (generate_days.py --mini)
 MINI_DIR = Path(os.environ.get("RIBUON_MINI_BOARDS", REPO_ROOT / "boards" / "mini"))
 SHAPES_FILE = REPO_ROOT / "shapes.json"
+# themes/*.json: a theme may name a "skin", the look the game puts on for its days
+THEMES_DIR = REPO_ROOT / "themes"
 DB_PATH = Path(os.environ.get("RIBUON_DB", REPO_ROOT / "backend" / "ribuon.db"))
 CORS_ORIGINS = [o for o in os.environ.get("RIBUON_CORS", "").split(",") if o]
 

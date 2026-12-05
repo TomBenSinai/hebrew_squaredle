@@ -1,0 +1,15 @@
+.hanukkiah { display: inline-block; height: 1.6em; width: auto; aspect-ratio: 44 / 36; overflow: visible; color: var(--ink); }
+.hanukkiah .menorah { fill: none; stroke: currentColor; stroke-linecap: round; }
+.hanukkiah .candle { fill: var(--cobalt); opacity: .55; }
+.hanukkiah .flame {
+  fill: var(--amber-fill);
+  filter: drop-shadow(0 0 1.6px var(--amber-fill));
+  transform-box: fill-box; transform-origin: 50% 100%;
+  animation: flicker 1.6s ease-in-out infinite alternate;
+}
+@keyframes flicker {
+  0% { transform: scale(1, 1) rotate(0); }
+  35% { transform: scale(.9, 1.1) rotate(-4deg); }
+  70% { transform: scale(1.06, .92) rotate(3deg); }
+  100% { transform: scale(.96, 1.05) rotate(-1deg); }
+}

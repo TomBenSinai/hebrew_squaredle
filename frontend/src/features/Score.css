@@ -1,10 +1,12 @@
 .score { display: grid; gap: 8px; }
-.count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+/* One row, always: a long count ("10/105", a bonus, a long rank) must never push the
+   game down by a line. The count keeps its size and the rank gives way (see below). */
+.count { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 
 /* The count is the way into the word list on a phone. */
 .counter {
-  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px;
-  min-width: 0; margin: -6px; padding: 6px; border: 0; border-radius: 12px;
+  display: flex; align-items: baseline; gap: 10px;
+  flex: none; margin: -6px; padding: 6px; border: 0; border-radius: 12px;
   background: none; cursor: pointer; text-align: start;
   -webkit-tap-highlight-color: transparent;
   transition: background-color .15s, transform .15s var(--ease-out);
@@ -15,7 +17,7 @@ button.counter:active { background: var(--cobalt-soft); transform: scale(.98); }
 .count .num {
   font-family: var(--display);
   font-weight: 800;
-  font-size: clamp(2.6rem, 11vw, 3.4rem);
+  font-size: clamp(2.2rem, 11vw, 3.4rem);
   line-height: .95;
   font-variant-numeric: tabular-nums;
   letter-spacing: -.02em;
@@ -25,7 +27,7 @@ button.counter:active { background: var(--cobalt-soft); transform: scale(.98); }
 .count .bonus {
   font-family: var(--display); font-weight: 700; font-size: .95rem;
   font-variant-numeric: tabular-nums;
-  color: var(--amber); background: var(--amber-soft);
+  color: var(--amber); background: var(--amber-soft); line-height: 1.3;
   padding: 1px 8px; border-radius: 999px;
   margin-inline-end: -4px;
 }
@@ -35,4 +37,19 @@ button.counter:active { background: var(--cobalt-soft); transform: scale(.98); }
 }
 .count .chev { color: var(--muted); transition: transform .15s var(--ease-out); }
 .counter:active .chev { transform: translateX(-3px); }
-.count .rank { margin-inline-start: auto; color: var(--muted); font-weight: 600; font-size: .95rem; }
+/* The rank takes what's left. Short of room it breaks onto a second line, never a third,
+   growing upward from the row's bottom: two lines of it are shorter than the count, so
+   the row keeps its height. With no room even for that (a narrow phone, late in the
+   game), Score.tsx hides it rather than show half a word. */
+.count .rank {
+  margin-inline-start: auto; min-width: 0; align-self: flex-end;
+  color: var(--muted); font-weight: 600; font-size: .95rem; line-height: 1.15; text-align: end;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  overflow: hidden;
+}
+.count .rank.cramped { visibility: hidden; }
+/* The narrowest phones: "+12 100/105 מילים שמצאת" alone nearly fills the row. */
+@media (max-width: 360px) {
+  .count, .counter { gap: 6px; }
+  .count .label { font-size: 1rem; }
+}

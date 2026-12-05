@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException
 
-from . import config
+from . import achievements, config
 from .boards import MINI, Day, is_mini, mini_dates, playable_dates
 from .deps import accounts, current_player, current_user, day, repo
 
@@ -44,12 +44,15 @@ def _maybe_player(user: dict | None = Depends(current_user),
         return None
 
 
-def _listed() -> dict[str, str]:
-    """player key -> nickname, for everyone on the leaderboard."""
-    return {f"user:{uid}": nick for uid, nick in accounts().nicknames().items()}
+def _listed() -> dict[str, dict]:
+    """player key -> {name, picture, badges}, for everyone on the leaderboard.
+    `badges` are the achievements shown beside the name (achievements.py)."""
+    listed = {f"user:{uid}": who for uid, who in accounts().listed().items()}
+    held = achievements.badges(list(listed))
+    return {p: {**who, "badges": held.get(p, [])} for p, who in listed.items()}
 
 
-def _ranked(rows: list[dict], key, listed: dict[str, str], me: str | None) -> dict:
+def _ranked(rows: list[dict], key, listed: dict[str, dict], me: str | None) -> dict:
     """The listed rows best first, each with its place (ties share it), and the
     asker's own row and place among them. Fields starting with _ only sort."""
     public = lambda r: {k: v for k, v in r.items() if k != "player_id" and not k.startswith("_")}
@@ -60,7 +63,7 @@ def _ranked(rows: list[dict], key, listed: dict[str, str], me: str | None) -> di
         if i == 0 or key(r) != key(shown[i - 1]):
             place = i + 1
         if i < TOP:
-            top.append({"rank": place, "name": listed[r["player_id"]], "me": r["player_id"] == me, **public(r)})
+            top.append({"rank": place, **listed[r["player_id"]], "me": r["player_id"] == me, **public(r)})
     mine = next((r for r in rows if r["player_id"] == me), None)
     out_me = None
     if mine:
@@ -68,7 +71,7 @@ def _ranked(rows: list[dict], key, listed: dict[str, str], me: str | None) -> di
     return {"players": len(shown), "top": top, "me": out_me}
 
 
-def day_board(d: Day, listed: dict[str, str], me: str | None) -> dict:
+def day_board(d: Day, listed: dict[str, dict], me: str | None) -> dict:
     rows = [{"player_id": r["player_id"], "main": r["main"], "bonus": r["bonus"], "done": r["done_at"] is not None,
              "_at": r["done_at"] or ""} for r in repo().on_day(d.date)]
     # the finish time only breaks a tie in both counts; unfinished rows all share "" there
@@ -90,7 +93,7 @@ def streak(played: set[str], dates: list[str], today: str) -> int:
     return n
 
 
-def streak_board(listed: dict[str, str], me: str | None, mini: bool = False) -> dict:
+def streak_board(listed: dict[str, dict], me: str | None, mini: bool = False) -> dict:
     """The streaks of one game: ריבועון's, or with `mini` ריבועוני's."""
     today, dates = config.today(), mini_dates() if mini else playable_dates()
     if mini:

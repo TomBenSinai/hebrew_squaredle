@@ -1,8 +1,9 @@
-import { useCallback, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Modal, Sheet, SheetBody } from "../components";
 import type { FoundWord, PublicBoard, Reveal } from "../api/types";
 import { norm } from "../lib/hebrew";
 import { groupOf, groupOfLength, groupTitle, leftText, type HintId } from "../lib/scoring";
+import { GeltIcon } from "./Gelt";
 import "./WordsModal.css";
 
 interface ListProps {
@@ -17,6 +18,14 @@ interface ListProps {
   az: boolean;
   onToggleSort: () => void;
   onWord: (word: string) => void;
+  /** the day's free word, on days that give one: the word given (null: not yet) */
+  gift?: GiftOffer;
+}
+
+export interface GiftOffer {
+  word: string | null;
+  /** take it: the slot picked, or any word */
+  claim: (slot?: Reveal) => Promise<void>;
 }
 
 /** On a phone: a modal opened by tapping the word count. */
@@ -85,7 +94,12 @@ function sortEntries(entries: Entry[]): Entry[] {
  * hints land here: sorting the groups by alphabet, and slots that part-spell
  * the main words still missing.
  */
-function WordsList({ board, found, fresh, reveals, hintsOpen, az, onToggleSort, onWord }: ListProps) {
+function WordsList({ board, found, fresh, reveals, hintsOpen, az, onToggleSort, onWord, gift }: ListProps) {
+  // picking the gift: the slots turn into buttons
+  const [picking, setPicking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { setPicking(false); setFailed(false); }, [board.date]);
   const main = found.filter(f => f.cat === "main").map(f => f.w);
   const bonus = found.filter(f => f.cat === "bonus").map(f => f.w);
   const canSort = hintsOpen.has("sort");
@@ -121,8 +135,26 @@ function WordsList({ board, found, fresh, reveals, hintsOpen, az, onToggleSort, 
   if (canSort && az) {
     for (const g of groups) g.entries = sortEntries(g.entries);
   }
+
+  const mainLeft = board.mainTotal - main.length;
+  // slots to pick from: the reveal hint is open and they carry their place
+  const canPick = hintsOpen.has("reveal") && !!reveals?.length && reveals.every(r => r.at !== undefined);
+  const take = (slot?: Reveal) => {
+    if (!gift || busy) return;
+    setBusy(true);
+    setFailed(false);
+    gift.claim(slot)
+      .then(() => setPicking(false))
+      .catch(() => setFailed(true))
+      .finally(() => setBusy(false));
+  };
+  const pickSlot = picking && gift && !gift.word ? take : undefined;
   return (
     <>
+      {gift && !gift.word && mainLeft > 0 && (
+        <GiftCard picking={picking} canPick={canPick} busy={busy} failed={failed}
+          onTake={() => (canPick ? setPicking(p => !p) : take())} />
+      )}
       {canSort && (
         <div className="wsort">
           <button type="button" className={"sortbtn" + (az ? " on" : "")} aria-pressed={az} onClick={onToggleSort}>
@@ -130,8 +162,40 @@ function WordsList({ board, found, fresh, reveals, hintsOpen, az, onToggleSort, 
           </button>
         </div>
       )}
-      {groups.map((g, i) => <WordGroup key={g.title} {...g} index={i} fresh={fresh} onWord={onWord} />)}
+      {groups.map((g, i) => <WordGroup key={g.title} {...g} index={i} fresh={fresh} onWord={onWord}
+        gifted={gift?.word ?? null} onPick={pickSlot} />)}
     </>
+  );
+}
+
+/**
+ * Hanukkah's דמי חנוכה: one word a day, free. Before the reveal hint there's
+ * nothing to choose from, so it's a word at random; once the list shows the
+ * missing words part-spelled, the player picks one of them.
+ */
+function GiftCard({ picking, canPick, busy, failed, onTake }:
+  { picking: boolean; canPick: boolean; busy: boolean; failed: boolean; onTake: () => void }) {
+  // the slots sit further down the list: bring the first into view
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (picking) ref.current?.parentElement?.querySelector(".slot.pick")?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [picking]);
+  return (
+    <div ref={ref} className={"giftcard" + (picking ? " picking" : "")}>
+      <GeltIcon className="giftcoin" />
+      <div className="gifttext">
+        <b>דמי חנוכה</b>
+        <span>
+          {failed ? "לא הצלחנו לתת את המילה, נסו שוב"
+            : picking ? "הקישו על אחת המילים החסרות ברשימה, והיא שלכם"
+            : canPick ? "מילה אחת במתנה היום: בחרו איזו"
+            : "מילה אחת במתנה היום, מפתיעה"}
+        </span>
+      </div>
+      <button type="button" className="giftbtn" disabled={busy} onClick={onTake}>
+        {busy ? "רגע..." : picking ? "ביטול" : canPick ? "לבחירה" : "קבלו מילה"}
+      </button>
+    </div>
   );
 }
 
@@ -142,8 +206,14 @@ interface GroupProps {
   kind?: "theme" | "bonus";
 }
 
-function WordGroup({ title, entries, left, kind, index, fresh, onWord }:
-  GroupProps & { index: number; fresh: string | null; onWord: (w: string) => void }) {
+function WordGroup({ title, entries, left, kind, index, fresh, onWord, gifted, onPick }:
+  GroupProps & {
+    index: number; fresh: string | null; onWord: (w: string) => void;
+    /** the day's free word: marked with a coin */
+    gifted: string | null;
+    /** set while the player picks the free word: slots become buttons */
+    onPick?: (slot: Reveal) => void;
+  }) {
   return (
     <div className={"wgroup" + (kind ? " " + kind : "")} style={{ "--i": index } as CSSProperties}>
       <h3>{title}</h3>
@@ -151,8 +221,10 @@ function WordGroup({ title, entries, left, kind, index, fresh, onWord }:
         <div className="wlist">
           {entries.map((e, i) => ("word" in e
             ? <button key={e.word} type="button" className={"w" + (e.word === fresh ? " fresh" : "")}
-                title="הגדרה" onClick={() => onWord(e.word)}>{e.word}</button>
-            : <Slot key={`slot${i}`} reveal={e.slot} />))}
+                title="הגדרה" onClick={() => onWord(e.word)}>
+                {e.word}{e.word === gifted && <GeltIcon className="wcoin" label="דמי חנוכה" />}
+              </button>
+            : <Slot key={`slot${i}`} reveal={e.slot} onPick={onPick} />))}
         </div>
       )}
       <p className={"wleft" + (left === 0 ? " done" : "")}>{left === 0 ? "כל המילים נמצאו ✓" : leftText(left)}</p>
@@ -161,16 +233,23 @@ function WordGroup({ title, entries, left, kind, index, fresh, onWord }:
 }
 
 /** A word not found yet: its opening (and sometimes closing) letters, the rest blanked. */
-function Slot({ reveal: { n, pre, post } }: { reveal: Reveal }) {
+function Slot({ reveal, onPick }: { reveal: Reveal; onPick?: (slot: Reveal) => void }) {
+  const { n, pre, post } = reveal;
   const blanks = n - pre.length - post.length;
   // the dots are hidden from screen readers, so the whole hint rides on this
   // name; a plain span has no role to carry one, hence role="img"
   const label = `מילה בת ${n} אותיות שמתחילה ב־${pre}` + (post ? ` ומסתיימת ב־${post}` : "");
-  return (
-    <span className="w slot" role="img" aria-label={label}>
-      <span className="on">{pre}</span>
-      {Array.from({ length: blanks }, (_, i) => <span key={i} className="off" aria-hidden="true">·</span>)}
-      {post && <span className="on">{post}</span>}
-    </span>
-  );
+  const letters = <>
+    <span className="on">{pre}</span>
+    {Array.from({ length: blanks }, (_, i) => <span key={i} className="off" aria-hidden="true">·</span>)}
+    {post && <span className="on">{post}</span>}
+  </>;
+  if (onPick) {
+    return (
+      <button type="button" className="w slot pick" aria-label={`לקבל במתנה: ${label}`} onClick={() => onPick(reveal)}>
+        {letters}
+      </button>
+    );
+  }
+  return <span className="w slot" role="img" aria-label={label}>{letters}</span>;
 }
