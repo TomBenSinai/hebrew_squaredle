@@ -4,6 +4,7 @@ import type { DayRow, Leaderboard, MyPlace, Ranked, StreakRow, User } from "../a
 import { Button, GridIcon, Loader, Modal, SheetBody } from "../components";
 import { playerId, progressStore } from "../state/progressStore";
 import { Avatar } from "./Avatar";
+import { Hanukkiah } from "./Hanukkiah";
 import "./LeaderboardModal.css";
 
 interface Props {
@@ -135,7 +136,10 @@ function Row({ row, index, children }: { row: ListRow; index: number; children: 
         {row.ghost
           ? <><span className="avatar sm empty" aria-hidden="true" />
               <span className="leadname">אתם <span className="leadtag">כאן הייתם</span></span></>
-          : <><Avatar name={row.name} picture={row.picture} /><bdi className="leadname">{row.name}</bdi></>}
+          : <><Avatar name={row.name} picture={row.picture} /><bdi className="leadname">{row.name}</bdi>
+              {row.badges?.includes("hanukkah") && (
+                <Hanukkiah lit={8} className="leadbadge" label="שמונה נרות: השלים/ה את כל לוחות החנוכה" />
+              )}</>}
       </span>
       <span className="leadscore">{children}</span>
     </li>

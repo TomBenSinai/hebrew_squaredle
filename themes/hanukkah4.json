@@ -1,5 +1,6 @@
 {
   "title": "נר רביעי של חנוכה",
+  "skin": {"name": "hanukkah", "day": 4, "gift": true},
   "required": [
     "נרות",
     "הדלקה",

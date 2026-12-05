@@ -16,8 +16,10 @@ import { Readout } from "./features/Readout";
 import { Score } from "./features/Score";
 import { SpinButton } from "./features/SpinButton";
 import { Tutorial } from "./features/Tutorial";
-import { useWordSort, WordsModal, WordsPanel } from "./features/WordsModal";
+import { useWordSort, WordsModal, WordsPanel, type GiftOffer } from "./features/WordsModal";
 import { useDayStats } from "./hooks/useDayStats";
+import { useSkin } from "./hooks/useSkin";
+import { HANUKKAH, hanukkahSolved } from "./lib/hanukkah";
 import { useMedia } from "./hooks/useMedia";
 import { useSpin } from "./hooks/useSpin";
 import { useSwipe } from "./hooks/useSwipe";
@@ -168,6 +170,13 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
   const bonusFound = found.length - mainFound;
   const fraction = letterFraction(found, board.mainLetters);
 
+  // Hanukkah: the day's candle, and which of the eight boards are solved (שמונה נרות)
+  const hanukkahDay = !mini && board.skin?.name === HANUKKAH ? board.skin.day ?? null : null;
+  const solvedNights = useMemo(
+    () => (hanukkahDay ? hanukkahSolved(days.days, progressStore.all(), board.date) : []),
+    // `found`: this board's finds are saved before the render that has them
+    [hanukkahDay, days.days, board.date, found]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // share opens a sheet with the result as a picture (and as text)
   const [shareOpen, setShareOpen] = useState(false);
   const shareProgress = () => setShareOpen(true);
@@ -177,14 +186,16 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
     if (!shareOpen) return null;
     const day = boardDate(board.date);
     const result = { main: mainFound, bonus: bonusFound, mainTotal: board.mainTotal, layout, found,
-      groups: board.groups, game: gameName, number: mini ? null : board.number };
+      groups: board.groups, game: gameName, number: mini ? null : board.number,
+      hanukkah: hanukkahDay ? { day: hanukkahDay, solved: solvedNights.length } : null };
     return {
       text: shareText(result),
       card: { ...result, when: `${weekday(day)} ${shortDate(day)}`.trim(), host: window.location.host },
     };
-  }, [shareOpen, mainFound, bonusFound, board, layout, found, gameName, mini]);
+  }, [shareOpen, mainFound, bonusFound, board, layout, found, gameName, mini, hanukkahDay, solvedNights]);
   const hintsOpen = useMemo(() => openHints(fraction), [fraction]);
   const crowd = useDayStats(board.date);
+  useSkin(board.skin);
 
   // The last main word, found just now: a wave across the board, then the
   // finish card. Today's board already solved when the page loads (a refresh
@@ -236,6 +247,13 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
     return q.slice(1);
   });
 
+  // Hanukkah's free word: once given, the list closes so its path lights on the board
+  const { claimGift } = game;
+  const gift = useMemo((): GiftOffer | undefined => (board.gift
+    ? { word: found.find(f => f.gift)?.w ?? null, claim: slot => claimGift(slot).then(() => setWordsOpen(false)) }
+    : undefined), [board.gift, found, claimGift]);
+  const dreidel = board.skin?.name === "hanukkah";
+
   const pickDay = (d: string) => { setArchiveOpen(false); if (d !== board.date) setDate(d); };
   const showOnBoard = useCallback((w: string) => {
     setDefWord(null);
@@ -246,7 +264,7 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
   return (
     <div className={["app", wide && "wide", mini && "mini"].filter(Boolean).join(" ")}>
       <section className="play" aria-label="הלוח">
-        <Masthead day={board} isToday={isToday}
+        <Masthead day={board} isToday={isToday} skin={board.skin}
           onHelp={() => setHelpOpen(true)}
           account={loginOn ? { user, onOpen: openAccount } : undefined} mini={miniSwitch} />
         {loginOn && showNews && (
@@ -272,7 +290,7 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
           </News>
         )}
         <div className="tools">
-          <SpinButton turns={turns} onClick={spin} />
+          <SpinButton turns={turns} onClick={spin} dreidel={dreidel} />
           <span className="toolsend">
             {found.length > 0 && <SharePill round={showToday && narrow} onClick={shareProgress} />}
             {showToday && <TodayPill onClick={() => setDate(days.today)} />}
@@ -284,10 +302,10 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
 
       <WordsPanel className="side" board={board} found={found} fresh={game.fresh}
         reveals={game.reveals} hintsOpen={hintsOpen} az={az} onToggleSort={toggleSort}
-        onWord={setDefWord} />
+        onWord={setDefWord} gift={gift} />
       <WordsModal open={wordsOpen && !wide} onClose={() => setWordsOpen(false)} board={board}
         found={found} fresh={game.fresh} reveals={game.reveals} hintsOpen={hintsOpen}
-        az={az} onToggleSort={toggleSort} onWord={setDefWord} />
+        az={az} onToggleSort={toggleSort} onWord={setDefWord} gift={gift} />
       <ArchiveModal open={archiveOpen} onClose={() => setArchiveOpen(false)} days={days.days}
         today={days.today} current={board.date}
         progress={archiveOpen ? progressStore.all() : {}} onPick={pickDay} />
@@ -297,7 +315,7 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
         onPlay={() => { setMiniCardOpen(false); setMode("mini"); }}
         onLogin={() => { setMiniCardOpen(false); setMode("mini"); openAccount(); }} />
       <FinishModal open={finishOpen} onClose={() => setFinishOpen(false)} board={board} bonus={bonusFound}
-        onShare={shareProgress}
+        onShare={shareProgress} hanukkah={hanukkahDay ? solvedNights : undefined}
         isToday={isToday} user={user} onAccount={() => { setFinishOpen(false); openAccount(); }}
         onLeaders={loginOn ? () => { setFinishOpen(false); openLeaders(); } : undefined} mini={mini} />
       <ShareModal open={shareOpen} onClose={() => setShareOpen(false)} data={shareData} />

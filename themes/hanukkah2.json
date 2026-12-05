@@ -1,5 +1,6 @@
 {
   "title": "נר שני של חנוכה",
+  "skin": {"name": "hanukkah", "day": 2, "gift": true},
   "required": [
     "לביבה",
     "ריבה",

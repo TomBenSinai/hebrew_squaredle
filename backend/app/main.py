@@ -10,6 +10,10 @@
                                         and, once unlocked by progress, per cell how many
                                         unfound main words start at / use it, plus the
                                         part-spelled words still missing
+  POST /api/boards/{date}/gift          {found, n?, at?} -> the day's free main word (דמי חנוכה),
+                                        once per player and board, on days whose skin gives one:
+                                        a reveal slot they chose, or a random one; asked again,
+                                        the same word
   GET  /api/progress                    this player's progress on every day
   GET  /api/progress/{date}
   PUT  /api/progress/{date}             {found, rot}; merged with what's stored, words re-checked
@@ -28,7 +32,7 @@ else the anonymous X-Player-Id's.
 
 from __future__ import annotations
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
@@ -65,6 +69,13 @@ class CheckIn(BaseModel):
 
 class FoundIn(BaseModel):
     found: list[str] = Field(default_factory=list, max_length=5000)
+
+
+class GiftIn(BaseModel):
+    found: list[str] = Field(default_factory=list, max_length=5000)
+    # a reveal slot (its letters and its place in the group's a-b order); none: any word
+    n: int | None = Field(default=None, ge=1, le=40)
+    at: int | None = Field(default=None, ge=0, le=5000)
 
 
 class FoundWord(BaseModel):
@@ -108,6 +119,24 @@ def check(body: CheckIn, d: Day = Depends(day)):
 @app.post("/api/boards/{date}/live-cells")
 def live_cells(body: FoundIn, d: Day = Depends(day)):
     return d.live_cells(body.found)
+
+
+@app.post("/api/boards/{date}/gift")
+def gift(body: GiftIn, d: Day = Depends(day), player: str = Depends(current_player)):
+    """The day's free word. The word is only handed out here: the client adds it
+    to its finds and saves them as usual, so it counts like any word found."""
+    if not d.gives_gift:
+        raise HTTPException(404, "no_gift")
+    again = repo().gift(player, d.date)
+    if again is None:
+        try:
+            word = d.pick_gift(body.found, body.n, body.at)
+        except ValueError as e:
+            raise HTTPException(409, str(e))
+        word = repo().give(player, d.date, word)
+    else:
+        word = again
+    return {**d.check_key(normalize(word)), "again": again is not None}
 
 
 @app.get("/api/progress")

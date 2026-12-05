@@ -1,5 +1,6 @@
 {
   "title": "נר שמיני של חנוכה",
+  "skin": {"name": "hanukkah", "day": 8, "gift": true},
   "shape": "hanukkiah",
   "required": [
     "חנוכייה",

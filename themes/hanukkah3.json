@@ -1,5 +1,6 @@
 {
   "title": "נר שלישי של חנוכה",
+  "skin": {"name": "hanukkah", "day": 3, "gift": true},
   "required": [
     "מכבים",
     "יוונים",

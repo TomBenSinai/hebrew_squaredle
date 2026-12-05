@@ -5,6 +5,8 @@ import { Button, Modal, SheetBody, ShareIcon, TrophyIcon } from "../components";
 import { playerId, progressStore } from "../state/progressStore";
 import { countText } from "../lib/scoring";
 import { Avatar } from "./Avatar";
+import { Hanukkiah } from "./Hanukkiah";
+import { NIGHTS } from "../lib/hanukkah";
 import "./FinishModal.css";
 import "./LeaderboardModal.css";
 
@@ -23,6 +25,8 @@ interface Props {
   onShare: () => void;
   /** the board is ריבועוני (no number, no leaderboard) */
   mini?: boolean;
+  /** a Hanukkah board: which of the eight (by day) this player has solved */
+  hanukkah?: number[];
 }
 
 const CONFETTI = 30;
@@ -33,7 +37,7 @@ const COLORS = ["var(--amber-fill)", "var(--cobalt)", "var(--hint-sort)", "var(-
  * The board is solved: a shower of the board's own letters, what the player
  * found, and on today's board their place and streak.
  */
-export function FinishModal({ open, onClose, board, bonus, isToday, user, onLeaders, onAccount, onShare, mini }: Props) {
+export function FinishModal({ open, onClose, board, bonus, isToday, user, onLeaders, onAccount, onShare, mini, hanukkah }: Props) {
   const [lead, setLead] = useState<Leaderboard | null>(null);
   // a flag, not the callback: the parent makes a new one each render, which would refetch
   const hasLeaders = !!onLeaders;
@@ -90,6 +94,8 @@ export function FinishModal({ open, onClose, board, bonus, isToday, user, onLead
           <span className="finishsharecta"><ShareIcon />שתפו את התוצאה</span>
         </button>
 
+        {hanukkah && <EightCandles solved={hanukkah} listed={!!user?.nickname} />}
+
         {board.bonusTotal > 0 && (bonusLeft > 0
           ? <p className="finishbonus">
               {bonusLeft === 1 ? "נשארה עוד מילת בונוס אחת" : <>נשארו עוד <b>{countText(bonusLeft)}</b> מילות בונוס</>}
@@ -135,6 +141,27 @@ export function FinishModal({ open, onClose, board, bonus, isToday, user, onLead
         </div>
       </SheetBody>
     </Modal>
+  );
+}
+
+/**
+ * שמונה נרות: each Hanukkah board solved lights its own candle. All eight
+ * earn the badge, shown beside the name on the leaderboard too.
+ */
+function EightCandles({ solved, listed }: { solved: number[]; listed: boolean }) {
+  const n = solved.length, all = n >= NIGHTS;
+  return (
+    <div className={"finishcandles" + (all ? " all" : "")}>
+      <Hanukkiah lit={solved} className="finishlamp"
+        label={all ? "כל שמונת הנרות דולקים" : `${n} מתוך ${NIGHTS} נרות דולקים`} />
+      <p>
+        {all
+          ? <><b>שמונה נרות!</b> השלמתם את כל {NIGHTS} לוחות החנוכה. נס גדול היה פה!{" "}
+            {listed ? "האות שלכם מופיע ליד השם בטבלת המובילים." : "התחברו והוסיפו את השם שלכם, והאות יופיע לידו בטבלת המובילים."}</>
+          : <><b>הדלקתם {n === 1 ? "נר אחד" : `${n} נרות`} מתוך {NIGHTS}</b>. כל לוח חנוכה שמסיימים מדליק נר, ומי שמשלים את כל
+            ה־{NIGHTS} מקבל אות מיוחד. לוחות שפספסתם מחכים בארכיון.</>}
+      </p>
+    </div>
   );
 }
 

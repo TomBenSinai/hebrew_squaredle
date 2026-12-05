@@ -1,5 +1,6 @@
 {
   "title": "נר שביעי של חנוכה",
+  "skin": {"name": "hanukkah", "day": 7, "gift": true},
   "required": [
     "מתנות",
     "מסיבה",

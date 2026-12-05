@@ -37,6 +37,13 @@ CREATE TABLE IF NOT EXISTS on_day (
     PRIMARY KEY (player_id, date)
 );
 CREATE INDEX IF NOT EXISTS on_day_date ON on_day(date);
+CREATE TABLE IF NOT EXISTS gifts (
+    player_id  TEXT NOT NULL,
+    date       TEXT NOT NULL,
+    word       TEXT NOT NULL,                -- the main word handed out (Hanukkah's דמי חנוכה)
+    given_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (player_id, date)
+);
 """
 
 # found only grows, so a newer save never lowers a count; the first finish stays
@@ -103,12 +110,47 @@ class ProgressRepo:
             for r in db.execute("SELECT * FROM on_day WHERE player_id = ?", (src,)).fetchall():
                 db.execute(_ON_DAY_UPSERT, (dst, r["date"], r["main"], r["letters"], r["bonus"], r["done_at"]))
             db.execute("DELETE FROM on_day WHERE player_id = ?", (src,))
+            # the account keeps its own gift for a day both had one
+            db.execute("INSERT OR IGNORE INTO gifts (player_id, date, word, given_at) "
+                       "SELECT ?, date, word, given_at FROM gifts WHERE player_id = ?", (dst, src))
+            db.execute("DELETE FROM gifts WHERE player_id = ?", (src,))
         return dates
 
     def delete_player(self, player: str) -> None:
         with self._tx() as db:
             db.execute("DELETE FROM progress WHERE player_id = ?", (player,))
             db.execute("DELETE FROM on_day WHERE player_id = ?", (player,))
+            db.execute("DELETE FROM gifts WHERE player_id = ?", (player,))
+
+    def found_on(self, players: list[str], dates: list[str]) -> dict[str, dict[str, list[dict]]]:
+        """player -> date -> found, for the rows of `players` on `dates`."""
+        out: dict[str, dict[str, list[dict]]] = {}
+        if not dates:
+            return out
+        with self._tx() as db:
+            for i in range(0, len(players), 400):        # SQLite caps the parameters of one query
+                chunk = players[i:i + 400]
+                rows = db.execute(f"SELECT player_id, date, found FROM progress WHERE player_id IN "
+                                  f"({','.join('?' * len(chunk))}) AND date IN ({','.join('?' * len(dates))})",
+                                  [*chunk, *dates]).fetchall()
+                for r in rows:
+                    out.setdefault(r["player_id"], {})[r["date"]] = json.loads(r["found"])
+        return out
+
+    # --- gifts: one free word per player per board, on days that give one ------
+
+    def gift(self, player: str, date: str) -> str | None:
+        with self._tx() as db:
+            row = db.execute("SELECT word FROM gifts WHERE player_id = ? AND date = ?", (player, date)).fetchone()
+        return row["word"] if row else None
+
+    def give(self, player: str, date: str, word: str) -> str:
+        """Hand `word` to `player` for `date`, unless they already have that day's
+        gift: either way, returns the word they hold."""
+        with self._tx() as db:
+            db.execute("INSERT OR IGNORE INTO gifts (player_id, date, word) VALUES (?, ?, ?)", (player, date, word))
+            return db.execute("SELECT word FROM gifts WHERE player_id = ? AND date = ?",
+                              (player, date)).fetchone()["word"]
 
     # --- the leaderboard -------------------------------------------------------
 

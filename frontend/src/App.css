@@ -94,3 +94,17 @@
     var(--amber-fill);
   background-size: 22.6px 100%, auto;
 }
+
+/* Hanukkah: the spin button is a dreidel that twirls on its tip and lands on its next side */
+.tools .dreidel { display: flex; transform-origin: 50% 95%; }
+.tools .dreidel.spinning { animation: dreidel .9s cubic-bezier(.3, .6, .4, 1); }
+@keyframes dreidel {
+  0% { transform: rotate(0) scaleX(1); }
+  12% { transform: rotate(-12deg) scaleX(.25); }
+  25% { transform: rotate(9deg) scaleX(1); }
+  38% { transform: rotate(-9deg) scaleX(.25); }
+  52% { transform: rotate(7deg) scaleX(1); }
+  66% { transform: rotate(-5deg) scaleX(.4); }
+  82% { transform: rotate(3deg) scaleX(1); }
+  100% { transform: rotate(0) scaleX(1); }
+}

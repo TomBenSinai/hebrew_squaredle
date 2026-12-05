@@ -1,3 +1,4 @@
+import { candleName, hanukkiahSvgFor, NIGHTS } from "./hanukkahArt";
 import type { Layout } from "./layout";
 
 /** What the picture shows. No words, so no spoilers: only the board and the counts. */
@@ -14,12 +15,17 @@ export interface ShareCard {
   bonus: number;
   /** shown at the foot, e.g. "ribuon.com" */
   host: string;
+  /** a Hanukkah board: its day (1-8), and how many of the eight boards the player solved */
+  hanukkah?: { day: number; solved: number } | null;
 }
 
 // a story (9:16), drawn inside its middle 4:5 (y 285 to 1635), so a feed post,
 // which crops to that, loses nothing
 const W = 1080, H = 1920;
-const INK = "#111111", PAPER = "#FFFFFF", GOLD = "#F0B94D", EDGE = "#9A6A10", MUTED = "#9A9A96";
+const PLAIN = { ink: "#111111", paper: "#FFFFFF", gold: "#F0B94D", edge: "#9A6A10", muted: "#9A9A96", shade: "#5A5A57" };
+// Hanukkah: a midnight-blue night, cream letters, candle gold
+const NIGHT = { ink: "#0A1230", paper: "#F5EEDA", gold: "#F3BE52", edge: "#9A6A10", muted: "#97A1C2", shade: "#1C2A5C" };
+let INK = PLAIN.ink, PAPER = PLAIN.paper, GOLD = PLAIN.gold, EDGE = PLAIN.edge, MUTED = PLAIN.muted, SHADE = PLAIN.shade;
 const DISPLAY = `"Rubik", "Segoe UI", "Arial Hebrew", Arial, sans-serif`;
 
 /** Draw the result as a PNG, in the game's own colors and letters. */
@@ -33,6 +39,8 @@ export async function shareImage(card: ShareCard): Promise<Blob> {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const done = card.main >= card.mainTotal;
+  const hk = card.hanukkah;
+  ({ ink: INK, paper: PAPER, gold: GOLD, edge: EDGE, muted: MUTED, shade: SHADE } = hk ? NIGHT : PLAIN);
 
   // ink, with a soft gold glow behind the board
   ctx.fillStyle = INK;
@@ -43,15 +51,18 @@ export async function shareImage(card: ShareCard): Promise<Blob> {
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
 
-  // the name, and which board
+  // the name, and which board; on Hanukkah the day's hanukkiah above them, so all moves down
+  if (hk) await drawImage(ctx, hanukkiahSvgFor(hk.day), { x: W / 2 - 130, y: 288, w: 260, h: 212 });
   ctx.fillStyle = PAPER;
-  ctx.font = `800 128px ${DISPLAY}`;
-  ctx.fillText(card.game, W / 2, 372);
+  ctx.font = `800 ${hk ? 112 : 128}px ${DISPLAY}`;
+  ctx.fillText(card.game, W / 2, hk ? 562 : 372);
   ctx.fillStyle = MUTED;
   ctx.font = `600 44px ${DISPLAY}`;
-  ctx.fillText(card.number === null ? card.when : `לוח ${card.number} · ${card.when}`, W / 2, 470);
+  const which = card.number === null ? card.when : `לוח ${card.number} · ${card.when}`;
+  ctx.fillText(hk ? `${candleName(hk.day)} · ${card.number === null ? card.when : `לוח ${card.number}`}` : which,
+    W / 2, hk ? 648 : 470);
 
-  drawBoard(ctx, card.layout, done, { x: W / 2, y: 830, w: 720, h: 560 });
+  drawBoard(ctx, card.layout, done, hk ? { x: W / 2, y: 905, w: 640, h: 420 } : { x: W / 2, y: 830, w: 720, h: 560 });
 
   // the count, big: a finished board says so instead
   if (done) {
@@ -91,10 +102,13 @@ export async function shareImage(card: ShareCard): Promise<Blob> {
     ctx.fillText(`‎+${card.bonus} בונוס`, W / 2, 1420);
   }
 
-  // the dare, and where to take it up
-  ctx.fillStyle = PAPER;
-  ctx.font = `700 56px ${DISPLAY}`;
-  ctx.fillText(done ? "נראה אתכם מצליחים גם" : "נראה אתכם עוקפים אותי", W / 2, 1500);
+  // the dare, and where to take it up; all eight Hanukkah boards solved says so instead
+  const all8 = !!hk && hk.solved >= NIGHTS;
+  ctx.fillStyle = all8 ? GOLD : PAPER;
+  ctx.font = `700 ${all8 ? 52 : 56}px ${DISPLAY}`;
+  ctx.fillText(all8 ? `השלמתי את כל ${NIGHTS} לוחות החנוכה!`
+    : hk && done ? "נס גדול היה פה!"
+    : done ? "נראה אתכם מצליחים גם" : "נראה אתכם עוקפים אותי", W / 2, 1500);
   ctx.font = `700 46px ${DISPLAY}`;
   ctx.direction = "ltr";
   const hostW = ctx.measureText(card.host).width + 80;
@@ -123,13 +137,23 @@ function drawBoard(ctx: CanvasRenderingContext2D, layout: Layout, done: boolean,
     const x = x0 + (layout.cols - 1 - c) * step, y = y0 + r * step;
     const radius = cell * 0.12;
     roundRect(ctx, x, y + cell * 0.05, cell, cell, radius);
-    ctx.fillStyle = done ? EDGE : "#5A5A57";
+    ctx.fillStyle = done ? EDGE : SHADE;
     ctx.fill();
     roundRect(ctx, x, y, cell, cell, radius);
     ctx.fillStyle = done ? GOLD : PAPER;
     ctx.fill();
     ctx.fillStyle = INK;
     ctx.fillText(layout.letters[i], x + cell / 2, y + cell / 2 + cell * 0.03);
+  });
+}
+
+/** An SVG drawn onto the canvas (a data URL, so the canvas stays exportable). */
+function drawImage(ctx: CanvasRenderingContext2D, svg: string, box: { x: number; y: number; w: number; h: number }) {
+  return new Promise<void>(resolve => {
+    const img = new Image();
+    img.onload = () => { ctx.drawImage(img, box.x, box.y, box.w, box.h); resolve(); };
+    img.onerror = () => resolve();          // the picture goes out without it
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   });
 }
 

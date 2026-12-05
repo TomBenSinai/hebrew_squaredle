@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import random
 import re
 from datetime import date as Date
 from functools import lru_cache
@@ -71,6 +72,22 @@ def _shape_titles() -> dict[str, str]:
         return {}
     shapes = json.loads(config.SHAPES_FILE.read_text(encoding="utf-8"))
     return {name: s.get("title", "") for name, s in shapes.items() if isinstance(s, dict)}
+
+
+def skin_of(theme_name: str) -> dict | None:
+    """The theme's "skin" ({"name", ...}, e.g. {"name": "hanukkah", "day": 3}):
+    read from themes/ when asked, not stored on the board, so a skin can be added
+    to days that were already made."""
+    path = config.THEMES_DIR / f"{theme_name}.json"
+    if not theme_name or not path.exists():
+        return None
+    return _read_skin(path, path.stat().st_mtime)
+
+
+@lru_cache(maxsize=64)
+def _read_skin(path: Path, mtime: float) -> dict | None:
+    skin = json.loads(path.read_text(encoding="utf-8")).get("skin")
+    return skin if isinstance(skin, dict) and skin.get("name") else None
 
 
 @lru_cache(maxsize=512)
@@ -173,6 +190,51 @@ class Day:
             return ""
         return _shape_titles().get(shape.name, "")
 
+    @property
+    def skin(self) -> dict | None:
+        """The look of the day, from its theme. A ריבועוני has no theme of its
+        own and wears the big board's skin of the same date."""
+        theme = self.board.theme
+        if self.mini:
+            path = config.BOARDS_DIR / f"{self.board.date}.json"
+            theme = load_day(self.board.date).board.theme if path.exists() else None
+        return skin_of(theme.get("name", "")) if theme else None
+
+    @property
+    def gives_gift(self) -> bool:
+        """The skin hands each player one free main word (Hanukkah's דמי חנוכה).
+        The big board only: on a ריבועוני one word is too much of the board."""
+        return not self.mini and bool((self.skin or {}).get("gift"))
+
+    def slot_word(self, n: int, at: int) -> str | None:
+        """The main word behind a reveal slot: `n` letters, `at` its place in its
+        group's a-b order (as live_cells gives it)."""
+        keys = [normalize(w) for w in self.board.main]
+        for w in self.board.main:
+            k = normalize(w)
+            if len(k) == n and sum(group_of(o) == group_of(k) and o < k for o in keys) == at:
+                return w
+        return None
+
+    def pick_gift(self, found, n: int | None = None, at: int | None = None) -> str:
+        """A main word the player hasn't found: the slot they chose, which needs the
+        reveal hint open (it's the only way they see slots), or else one at random.
+        Raises ValueError with the reason when there's none to give."""
+        words = [f["w"] for f in self.classify(found) if f["cat"] == MAIN]
+        got = set(words)
+        missing = [w for w in self.board.main if w not in got]
+        if not missing:
+            raise ValueError("all_found")
+        if n is None or at is None:
+            return random.choice(missing)
+        total = self.main_letters()
+        if not total or sum(len(normalize(w)) for w in words) / total < HINT_REVEAL_AT:
+            raise ValueError("no_slots")
+        word = self.slot_word(n, at)
+        if word is None or word in got:
+            raise ValueError("bad_slot")
+        return word
+
     def on_its_day(self) -> bool:
         """Today's board: what's found now counts for the leaderboard."""
         return self.board.date == config.today()
@@ -188,6 +250,7 @@ class Day:
             "number": 0 if self.mini else day_number(b.date, epoch),
             "shapeName": self.shape_title,
             "theme": b.theme["title"] if b.theme else None,
+            "skin": self.skin,
             "mainTotal": len(b.main),
             "mainLetters": self.main_letters(),
         }
@@ -204,6 +267,7 @@ class Day:
             "groups": [{"length": n, "total": groups[n]} for n in sorted(groups)],
             "bonusTotal": len(self.board.bonus),
             "themeTotal": len(self.theme_words),
+            "gift": self.gives_gift,
             **self.answers(),
         }
 

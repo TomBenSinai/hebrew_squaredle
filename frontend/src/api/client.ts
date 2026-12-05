@@ -1,5 +1,5 @@
 import type {
-  AuthInfo, CellCounts, CheckResult, DayProgress, DaysResponse, DayStats, Definition, FoundWord, Leaderboard,
+  AuthInfo, CellCounts, CheckResult, DayProgress, DaysResponse, DayStats, Definition, FoundWord, GiftResult, Leaderboard,
   PublicBoard, User,
 } from "./types";
 
@@ -35,6 +35,9 @@ export const api = {
   check: (date: string, path: number[]) => post<CheckResult>(`/boards/${date}/check`, { path }),
   liveCells: (date: string, found: string[]) =>
     post<CellCounts>(`/boards/${date}/live-cells`, { found }),
+  /** the day's free word: the reveal slot picked (n, at), or any one */
+  gift: (player: string, date: string, found: string[], slot?: { n: number; at: number }) =>
+    post<GiftResult>(`/boards/${date}/gift`, { found, ...slot }, { "X-Player-Id": player }),
   define: (word: string, signal?: AbortSignal) =>
     request<Definition>(`/define/${encodeURIComponent(word)}`, { signal }),
   /** the player id only places an anonymous player; logged in, the session does */

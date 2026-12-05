@@ -6,7 +6,7 @@ import { norm, withFinal } from "../lib/hebrew";
 import { useFlash } from "../hooks/useFlash";
 import { findPath, makeLayout, pathCells, type Layout } from "../lib/layout";
 import { groupOfLength, hintById, letterFraction, openHints, type HintId } from "../lib/scoring";
-import { progressStore } from "./progressStore";
+import { playerId, progressStore } from "./progressStore";
 
 export const MIN_LEN = 4;
 
@@ -49,6 +49,8 @@ export interface Game {
   showWord: (word: string) => void;
   submit: (path: number[]) => void;
   rotate: () => void;
+  /** take the day's free word (board.gift): the slot picked, or any; rejects when it can't */
+  claimGift: (slot?: Reveal) => Promise<void>;
 }
 
 export interface Hints {
@@ -68,10 +70,11 @@ function onBoard(p: DayProgress, lookup: Lookup | null): DayProgress {
   if (!lookup) return p;
   const found: FoundWord[] = p.found.flatMap(f => {
     const h = lookup(norm(f.w));
-    return h ? [{ w: h.word, cat: h.cat, ...(h.theme ? { theme: true } : {}) }] : [];
+    return h ? [{ w: h.word, cat: h.cat, ...(h.theme ? { theme: true } : {}), ...(f.gift ? { gift: true } : {}) }] : [];
   });
   const same = found.length === p.found.length && found.every((f, i) =>
-    f.w === p.found[i].w && f.cat === p.found[i].cat && !!f.theme === !!p.found[i].theme);
+    f.w === p.found[i].w && f.cat === p.found[i].cat && !!f.theme === !!p.found[i].theme
+    && !!f.gift === !!p.found[i].gift);
   return same ? p : { ...p, found };
 }
 
@@ -285,13 +288,35 @@ export function useGame(date: string | null): { game: Game | null; error: string
       .catch(() => answer({ kind: "bad", text: "אין חיבור לשרת, נסו שוב" }));
   }, [board, layout, lookup, update]);
 
+  const claimGift = useCallback(async (slot?: Reveal) => {
+    if (!board) return;
+    const date = board.date;
+    const main = progressRef.current.found.filter(f => f.cat === "main").map(f => f.w);
+    const pick = slot?.at !== undefined ? { n: slot.n, at: slot.at } : undefined;
+    const r = await api.gift(playerId(), date, main, pick);
+    if (dateRef.current !== date) return;
+    const w = r.word;
+    // asked again (given on another device), it may be found here already: just mark it
+    update(date, p => ({
+      ...p,
+      found: p.found.some(f => f.w === w)
+        ? p.found.map(f => (f.w === w ? { ...f, gift: true } : f))
+        : [...p.found, { w, cat: r.status, ...(r.theme ? { theme: true } : {}), gift: true }],
+    }));
+    submitSeq.current++;
+    setPending(null);
+    setFresh(w);
+    setToast({ kind: "main", text: `${w} · דמי חנוכה`, word: w });
+    showWord(w);
+  }, [board, update, showWord]);
+
   const rotate = useCallback(() => {
     if (board) update(board.date, p => ({ ...p, rot: (p.rot + 1) % 4 }));
   }, [board, update]);
 
   if (!board || !layout || board.date !== date) return { game: null, error };
   return {
-    game: { board, layout, found: progress.found, fresh, live, hints, reveals, toast, pending, flash, showWord, submit, rotate },
+    game: { board, layout, found: progress.found, fresh, live, hints, reveals, toast, pending, flash, showWord, submit, rotate, claimGift },
     error,
   };
 }

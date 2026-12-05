@@ -1,5 +1,6 @@
 {
   "title": "נר שישי של חנוכה",
+  "skin": {"name": "hanukkah", "day": 6, "gift": true},
   "required": [
     "חשמונאי",
     "מורדים",

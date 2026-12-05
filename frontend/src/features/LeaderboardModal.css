@@ -87,3 +87,6 @@
   animation: rise .36s var(--ease-out) both;
   animation-delay: calc(90ms + var(--i, 0) * 28ms);
 }
+
+/* שמונה נרות: every Hanukkah board solved, a lit hanukkiah after the name */
+.leadbadge { flex: none; height: 1.25em; margin-inline-start: 6px; color: var(--amber); }

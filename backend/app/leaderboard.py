@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException
 
-from . import config
+from . import achievements, config
 from .boards import MINI, Day, is_mini, mini_dates, playable_dates
 from .deps import accounts, current_player, current_user, day, repo
 
@@ -45,8 +45,11 @@ def _maybe_player(user: dict | None = Depends(current_user),
 
 
 def _listed() -> dict[str, dict]:
-    """player key -> {name, picture}, for everyone on the leaderboard."""
-    return {f"user:{uid}": who for uid, who in accounts().listed().items()}
+    """player key -> {name, picture, badges}, for everyone on the leaderboard.
+    `badges` are the achievements shown beside the name (achievements.py)."""
+    listed = {f"user:{uid}": who for uid, who in accounts().listed().items()}
+    held = achievements.badges(list(listed))
+    return {p: {**who, "badges": held.get(p, [])} for p, who in listed.items()}
 
 
 def _ranked(rows: list[dict], key, listed: dict[str, dict], me: str | None) -> dict:

@@ -1,6 +1,7 @@
 import type { FoundWord } from "../api/types";
 import { letterCount } from "./hebrew";
 import type { Layout } from "./layout";
+import { candleName, NIGHTS } from "./hanukkah";
 import { groupOf, groupTitle } from "./scoring";
 
 const count = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
@@ -20,6 +21,8 @@ export interface ShareResult {
   game: string;
   /** the board's number; null for ריבועוני, which has none */
   number: number | null;
+  /** a Hanukkah board: its day (1-8), and how many of the eight boards the player solved */
+  hanukkah?: { day: number; solved: number } | null;
 }
 
 /**
@@ -27,22 +30,29 @@ export interface ShareResult {
  * the 4-letter words, the 5-letter ones...), their longest word's length, their
  * bonus words, a dare and the link. No words, so no spoilers.
  */
-export function shareText({ main, bonus, mainTotal, found, groups, game, number }: ShareResult): string {
-  const name = number === null ? game : `${game} ${number}`;
+export function shareText({ main, bonus, mainTotal, found, groups, game, number, hanukkah }: ShareResult): string {
+  const name = (number === null ? game : `${game} ${number}`) + (hanukkah ? ` · ${candleName(hanukkah.day)}` : "");
+  const mark = hanukkah ? "🕎" : "🧩";
   // the name on a line of its own: name and count together wrap on a small phone
   const head = main >= mainTotal ? `🏆 ${name}\nסיימתי! כל ${mainTotal} המילים`
-    : main === 0 ? `🧩 ${name}\nרק התחלתי`
-    : `🧩 ${name}\nמצאתי ${main === 1 ? `מילה אחת מתוך ${mainTotal}` : `${main} מתוך ${mainTotal} מילים`}`;
+    : main === 0 ? `${mark} ${name}\nרק התחלתי`
+    : `${mark} ${name}\nמצאתי ${main === 1 ? `מילה אחת מתוך ${mainTotal}` : `${main} מתוך ${mainTotal} מילים`}`;
   const mainWords = found.filter(f => f.cat === "main");
   const bars = groups.map(({ length, total }) =>
     bar(mainWords.filter(f => groupOf(f.w) === length).length, total, length));
   const longest = Math.max(0, ...found.map(f => letterCount(f.w)));
+  const solved = hanukkah?.solved ?? 0;
   const facts = [
     longest && `📏 המילה הכי ארוכה שלי: ${longest} אותיות`,
     bonus && `⭐ ${count(bonus, "מילת בונוס אחת", "מילות בונוס")}`,
+    solved >= NIGHTS ? `🏅 השלמתי את כל ${NIGHTS} לוחות החנוכה!`
+      : solved > 0 && `${"🕯️".repeat(solved)} השלמתי ${solved === 1 ? "לוח חנוכה אחד" : `${solved} לוחות חנוכה`} מתוך ${NIGHTS}`,
   ].filter(Boolean);
-  const dare = main >= mainTotal ? "נראה אתכם מצליחים גם 🤩" : "נראה אתכם עוקפים אותי! 🔥";
-  return [head, "", ...bars, ...(facts.length ? ["", ...facts] : []), "", dare, window.location.origin].join("\n");
+  const dare = hanukkah
+    ? (main >= mainTotal ? "נס גדול היה פה! נראה אתכם מצליחים גם 🕎" : "נראה אתכם מדליקים יותר מילים ממני! 🔥")
+    : main >= mainTotal ? "נראה אתכם מצליחים גם 🤩" : "נראה אתכם עוקפים אותי! 🔥";
+  const greeting = hanukkah ? ["חג אורים שמח! ✨"] : [];
+  return [head, "", ...bars, ...(facts.length ? ["", ...facts] : []), "", dare, ...greeting, window.location.origin].join("\n");
 }
 
 /** Squares in a bar: short enough that a bar and its line fit a small phone's chat bubble. */

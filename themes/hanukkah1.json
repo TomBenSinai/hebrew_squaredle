@@ -1,5 +1,6 @@
 {
   "title": "נר ראשון של חנוכה",
+  "skin": {"name": "hanukkah", "day": 1, "gift": true},
   "shape": "dreidel",
   "required": [
     "סביבון",

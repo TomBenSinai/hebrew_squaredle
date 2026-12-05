@@ -1,5 +1,6 @@
 {
   "title": "נר חמישי של חנוכה",
+  "skin": {"name": "hanukkah", "day": 5, "gift": true},
   "required": [
     "מקדש",
     "מנורה",

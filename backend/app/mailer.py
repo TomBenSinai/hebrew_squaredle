@@ -63,6 +63,11 @@ def send_login_link(to: str, token: str) -> None:
     msg.add_alternative(HTML.format(link=escape(link, quote=True), lead=escape(LEAD), fine=escape(FINE)),
                         subtype="html")
 
+    send(msg)
+
+
+def send(msg: EmailMessage) -> None:
+    """Send one message over the configured SMTP relay."""
     context = ssl.create_default_context()
     implicit_tls = config.SMTP_PORT in (465, 2465)
     if implicit_tls:
