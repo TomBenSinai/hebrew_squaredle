@@ -49,6 +49,11 @@ def require_user(user: dict | None = Depends(current_user)) -> dict:
     return user
 
 
+def is_admin(user: dict | None) -> bool:
+    """Accounts only ever hold a verified email (accounts.py), so this can't be claimed."""
+    return bool(user and user["email"] and user["email"] == config.ADMIN_EMAIL)
+
+
 def anon_player(x_player_id: str | None = Header(default=None)) -> str:
     """The anonymous id the browser made up for itself."""
     if not x_player_id or not _PLAYER_ID.match(x_player_id):

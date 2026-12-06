@@ -7,6 +7,9 @@ anonymous rows onto the user (`move`).
 `on_day` keeps what each player had found on a board's own day (Israel time),
 for the leaderboard: play from the archive on later days never reaches it, so
 it can't lift a day's ranking or fill in a streak.
+
+`misses` and `places` are plain counts for the admin panel (admin.py): no player
+is written beside a wrong guess or a place, so neither can be traced to one.
 """
 
 from __future__ import annotations
@@ -44,7 +47,22 @@ CREATE TABLE IF NOT EXISTS gifts (
     given_at   TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (player_id, date)
 );
+CREATE TABLE IF NOT EXISTS misses (          -- swiped words that aren't on the board's lists
+    date       TEXT NOT NULL,
+    word       TEXT NOT NULL,                -- normalized
+    n          INTEGER NOT NULL,
+    PRIMARY KEY (date, word)
+);
+CREATE TABLE IF NOT EXISTS places (          -- how many started a board on its day, by where (geo.py)
+    date       TEXT NOT NULL,
+    place      TEXT NOT NULL,                -- '' = unknown
+    n          INTEGER NOT NULL,
+    PRIMARY KEY (date, place)
+);
 """
+
+# a board keeps at most this many different wrong guesses, so no one can fill the disk with them
+MAX_MISSES = 5000
 
 # found only grows, so a newer save never lowers a count; the first finish stays
 _ON_DAY_UPSERT = """
@@ -151,6 +169,22 @@ class ProgressRepo:
             db.execute("INSERT OR IGNORE INTO gifts (player_id, date, word) VALUES (?, ?, ?)", (player, date, word))
             return db.execute("SELECT word FROM gifts WHERE player_id = ? AND date = ?",
                               (player, date)).fetchone()["word"]
+
+    # --- counts with no player in them ------------------------------------------
+
+    def add_misses(self, date: str, words: set[str]) -> None:
+        with self._tx() as db:
+            room = MAX_MISSES - db.execute("SELECT COUNT(*) FROM misses WHERE date = ?", (date,)).fetchone()[0]
+            for w in sorted(words):
+                known = db.execute("UPDATE misses SET n = n + 1 WHERE date = ? AND word = ?", (date, w)).rowcount
+                if not known and room > 0:
+                    db.execute("INSERT INTO misses VALUES (?, ?, 1)", (date, w))
+                    room -= 1
+
+    def add_place(self, date: str, place: str) -> None:
+        with self._tx() as db:
+            db.execute("INSERT INTO places VALUES (?, ?, 1) ON CONFLICT (date, place) DO UPDATE SET n = n + 1",
+                       (date, place))
 
     # --- the leaderboard -------------------------------------------------------
 

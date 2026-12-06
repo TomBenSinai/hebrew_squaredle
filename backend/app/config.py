@@ -50,6 +50,9 @@ MAIL_REPLY_TO = _env("RIBUON_MAIL_REPLY_TO", "tom.bensinai@gmail.com")
 MAIL_TO_LOG = _env("RIBUON_MAIL_TO_LOG") == "1"
 EMAIL_LOGIN = bool(SMTP_HOST) or MAIL_TO_LOG
 
+# The one account that gets the admin panel (admin.py), by its verified email.
+ADMIN_EMAIL = _env("RIBUON_ADMIN_EMAIL", "tom.bensinai@gmail.com").lower()
+
 ISRAEL = ZoneInfo("Asia/Jerusalem")
 
 

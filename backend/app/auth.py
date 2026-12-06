@@ -36,7 +36,7 @@ from pydantic import BaseModel, Field
 from . import config, google, mailer
 from .accounts import EMAIL_TOKEN_TTL, SESSION_DAYS, NicknameTaken
 from .boards import BoardNotFound, get_day
-from .deps import SESSION_COOKIE, accounts, anon_player, current_user, player_key, repo, require_user
+from .deps import SESSION_COOKIE, accounts, anon_player, current_user, is_admin, player_key, repo, require_user
 
 log = logging.getLogger("ribuon.auth")
 router = APIRouter(prefix="/api/auth")
@@ -99,7 +99,8 @@ def _clear_session(res: Response) -> None:
 def _public(user: dict | None) -> dict | None:
     return {"name": user["name"], "email": user["email"], "nickname": user["nickname"],
             "nicknameReal": user["name_real"], "picture": user["picture"],
-            "showPicture": user["show_picture"]} if user else None
+            "showPicture": user["show_picture"],
+            **({"admin": True} if is_admin(user) else {})} if user else None
 
 
 @router.get("/me")

@@ -294,6 +294,12 @@ class Day:
             return {"status": "bad_path"}
         return self.check_key("".join(self.board.grid[c] for c in path))
 
+    def missed(self, path: list[int]) -> str | None:
+        """The word a wrong swipe spelled, normalized; None when it's no wrong guess."""
+        if self.check_path(path)["status"] != "not_a_word":
+            return None
+        return "".join(self.board.grid[c] for c in path)
+
     def check_key(self, key: str) -> dict:
         if len(key) < MIN_LEN:
             return {"status": "too_short"}

@@ -14,6 +14,7 @@
                                         once per player and board, on days whose skin gives one:
                                         a reveal slot they chose, or a random one; asked again,
                                         the same word
+  POST /api/boards/{date}/misses        {paths} -> counts wrong guesses, with no player (admin.py shows them)
   GET  /api/progress                    this player's progress on every day
   GET  /api/progress/{date}
   PUT  /api/progress/{date}             {found, rot}; merged with what's stored, words re-checked
@@ -21,6 +22,7 @@
   GET  /api/leaderboard/{date}          the day's ranking and the streaks (leaderboard.py)
   GET  /api/leaderboard/{date}/stats    how everyone did on the day, for the progress bar
   /api/auth/...                         optional login (auth.py)
+  /api/admin/...                        the admin panel's numbers, for one account (admin.py)
 
 A board's {date} is a date, or "mini-<date>" for ריבועוני, the small board only
 logged-in players get (401 login_required otherwise); only today's is offered,
@@ -32,13 +34,15 @@ else the anonymous X-Player-Id's.
 
 from __future__ import annotations
 
+from typing import Annotated
+
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from wordgame import normalize
 
-from . import auth, config, leaderboard, milog
+from . import admin, auth, config, geo, leaderboard, milog
 from .boards import Day, all_dates, load_day, mini_today, playable_dates
 from .deps import current_player, day, repo
 
@@ -48,6 +52,7 @@ if config.CORS_ORIGINS:
                        allow_methods=["*"], allow_headers=["*"])
 app.include_router(auth.router)
 app.include_router(leaderboard.router)
+app.include_router(admin.router)
 
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 
@@ -65,6 +70,10 @@ async def json_writes_only(request: Request, call_next):
 
 class CheckIn(BaseModel):
     path: list[int] = Field(max_length=64)
+
+
+class MissesIn(BaseModel):
+    paths: list[Annotated[list[int], Field(max_length=64)]] = Field(max_length=40)
 
 
 class FoundIn(BaseModel):
@@ -116,6 +125,21 @@ def check(body: CheckIn, d: Day = Depends(day)):
     return d.check_path(body.path)
 
 
+# the address is only held in memory, to stop a flood; a whole mobile network can share one
+miss_limit = auth.RateLimit(600, 3600)
+
+
+@app.post("/api/boards/{date}/misses")
+def misses(body: MissesIn, request: Request, d: Day = Depends(day)):
+    """Wrong guesses the client already turned down, for the admin panel. Who sent
+    them isn't looked at (ריבועוני checks for a login, as everywhere) or kept."""
+    if miss_limit.hit(request.client.host if request.client else "?"):
+        words = {w for p in body.paths if (w := d.missed(p))}
+        if words:
+            repo().add_misses(d.date, words)
+    return {"ok": True}
+
+
 @app.post("/api/boards/{date}/live-cells")
 def live_cells(body: FoundIn, d: Day = Depends(day)):
     return d.live_cells(body.found)
@@ -150,19 +174,27 @@ def progress_get(d: Day = Depends(day), player: str = Depends(current_player)):
 
 
 @app.put("/api/progress/{date}")
-def progress_put(body: ProgressIn, d: Day = Depends(day), player: str = Depends(current_player)):
+def progress_put(body: ProgressIn, request: Request, d: Day = Depends(day), player: str = Depends(current_player)):
     """Union of stored and sent words (a word once found stays found), re-checked
     against the board so only real words are kept. Saved on the board's own day,
     it also counts for the leaderboard."""
+    started = False                             # this save brings their first main word
+
     def merge(stored: dict | None) -> dict:
+        nonlocal started
         words = [f["w"] for f in (stored or {"found": []})["found"]] + [f.w for f in body.found]
-        return {"found": d.classify(words), "rot": body.rot}
+        found = d.classify(words)
+        has_main = lambda fs: any(f["cat"] == "main" for f in fs)
+        started = has_main(found) and not (stored and has_main(stored["found"]))
+        return {"found": found, "rot": body.rot}
 
     new = repo().update(player, d.date, merge)
     if d.on_its_day():
         main = [f["w"] for f in new["found"] if f["cat"] == "main"]
         repo().record_on_day(player, d.date, len(main), len(new["found"]) - len(main), len(main) == len(d.board.main),
                              letters=sum(len(normalize(w)) for w in main))
+        if started:
+            repo().add_place(d.date, geo.place(request.client.host if request.client else None))
     return new
 
 

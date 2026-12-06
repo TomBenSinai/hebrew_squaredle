@@ -157,6 +157,7 @@
 .acctactions { margin-top: 18px; }
 .acctactions .btn { width: 100%; padding-block: 11px; font-size: 1.05rem; border-color: var(--ink); }
 .acctactions .acctfine { margin-top: 8px; text-align: center; }
+.acctactions .acctadmin { margin-bottom: 8px; }
 
 .acctdanger { margin-top: 20px; text-align: center; }
 .acctconfirm {

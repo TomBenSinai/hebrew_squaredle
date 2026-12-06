@@ -1,5 +1,5 @@
 import type {
-  AuthInfo, CellCounts, CheckResult, DayProgress, DaysResponse, DayStats, Definition, FoundWord, GiftResult, Leaderboard,
+  AdminDay, AdminStats, AuthInfo, CellCounts, CheckResult, DayProgress, DaysResponse, DayStats, Definition, FoundWord, GiftResult, Leaderboard,
   PublicBoard, User,
 } from "./types";
 
@@ -33,6 +33,9 @@ export const api = {
   board: (date: string) => request<PublicBoard>(`/boards/${date}`),
   /** path: cell indexes on the stored (unrotated) board */
   check: (date: string, path: number[]) => post<CheckResult>(`/boards/${date}/check`, { path }),
+  /** wrong guesses, for the admin's count; keepalive: it's also sent as the page goes away */
+  misses: (date: string, paths: number[][]) =>
+    request<{ ok: true }>(`/boards/${date}/misses`, { method: "POST", body: JSON.stringify({ paths }), keepalive: true }),
   liveCells: (date: string, found: string[]) =>
     post<CellCounts>(`/boards/${date}/live-cells`, { found }),
   /** the day's free word: the reveal slot picked (n, at), or any one */
@@ -63,6 +66,13 @@ export const api = {
       request<{ showPicture: boolean }>("/auth/picture", { method: "PUT", body: JSON.stringify({ show }) }),
     logout: () => post<{ ok: true }>("/auth/logout", {}),
     deleteAccount: () => request<{ ok: true }>("/auth/me", { method: "DELETE", body: "{}" }),
+  },
+
+  /** the admin's session only; 404 for everyone else */
+  admin: {
+    stats: (days: number, mini: boolean) =>
+      request<AdminStats>(`/admin/stats?days=${days}&mini=${mini}`, { cache: "no-store" }),
+    day: (id: string) => request<AdminDay>(`/admin/day/${id}`, { cache: "no-store" }),
   },
 
   progress: {

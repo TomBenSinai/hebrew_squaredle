@@ -120,6 +120,8 @@ export interface User {
   picture: string | null;
   /** the photo shows next to their name on the leaderboard */
   showPicture: boolean;
+  /** only sent to the admin: links to the panel (src/admin/) */
+  admin?: true;
 }
 
 export interface AuthInfo {
@@ -176,4 +178,73 @@ export interface DayStats {
   avgWords: number | null;
   /** average share of the main letters found, 0..1 (the progress bar's measure) */
   avgFraction: number | null;
+}
+
+/** The admin panel's numbers (backend/app/admin.py). Shares are 0..1, null with nothing to count. */
+export interface AdminDayRow {
+  id: string;
+  date: string;
+  shape: string;
+  theme: string | null;
+  mainTotal: number;
+  /** found a main word on the day itself */
+  players: number;
+  users: number;
+  guests: number;
+  newPlayers: number;
+  done: number;
+  words: number;
+  avgShare: number | null;
+  /** played it only later, from the archive; null when that can't be told */
+  later: number | null;
+}
+
+export interface AdminWord { w: string; found: number }
+export interface AdminSeenWord extends AdminWord { seen: number }
+
+/** a wrong guess: how often it was tried, and on how many boards */
+export interface AdminMiss { w: string; tries: number; boards: number }
+
+export interface AdminStats {
+  today: string;
+  /** the first day with numbers */
+  since: string;
+  mini: boolean;
+  /** oldest first */
+  series: AdminDayRow[];
+  /** today's players, unnamed, furthest first */
+  crowd: { user: boolean; share: number }[];
+  active: Record<"week" | "month", { players: number; users: number }>;
+  retention: Record<"day" | "week", { of: number; back: number }>;
+  accounts: { total: number; today: number; week: number; listed: number; active: number; google: number; email: number };
+  words: Record<"most" | "hardest" | "bonus", AdminSeenWord[]>;
+  misses: AdminMiss[];
+  /** each player counts once a day; "IL/Haifa", "US", or "" when unknown */
+  places: { place: string; n: number }[];
+}
+
+export interface AdminDay {
+  id: string;
+  date: string;
+  today: boolean;
+  shape: string;
+  theme: string | null;
+  prev: string | null;
+  next: string | null;
+  /** the admin solved this board: its words spoil nothing */
+  solved: boolean;
+  /** archive play included */
+  players: number;
+  users: number;
+  /** players by share of the main words: ten steps of 10%, then all of them */
+  spread: number[];
+  finishedOnDay: number;
+  firstFinish: { name: string | null; user: boolean; at: string } | null;
+  /** every main word, most found first */
+  main: AdminWord[];
+  /** the bonus words someone found */
+  bonus: AdminWord[];
+  bonusTotal: number;
+  firstWords: AdminWord[];
+  misses: AdminMiss[];
 }

@@ -1,0 +1,147 @@
+/* The owner's daily report. Everything is made of the game's own square: each
+   player is a tile, each word is spelled in them. Ink is logged-in players,
+   amber is guests, everywhere on the page. Sections are ruled, not boxed. */
+.adm {
+  --users: var(--ink); --guests: #C98A1B;
+  /* the page itself never scrolls (global.css), so the panel does */
+  position: fixed; inset: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: 18px clamp(16px, 4vw, 48px) calc(40px + env(safe-area-inset-bottom));
+  font-variant-numeric: tabular-nums;
+}
+.admmsg { display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; }
+.admmsg p { margin: 0; max-width: 26rem; }
+.admpage { max-width: 1180px; margin-inline: auto; }
+.adm i { font-style: normal; }
+.adm i.users { --c: var(--users); }
+.adm i.guests { --c: var(--guests); }
+.admsr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.admtop { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+.admtop h1 { display: flex; gap: 3px; margin: 0; }
+.admtop h1 i {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 22%;
+  background: var(--ink); color: var(--ground); font: 700 1.2rem/1 var(--display);
+}
+.admtopend { display: flex; gap: 8px; margin-inline-start: auto; }
+.adm .pill { color: inherit; text-decoration: none; background: none; }
+.adm .pill:disabled { opacity: .4; cursor: default; border-color: var(--line); }
+.admnav { display: flex; gap: 8px; }
+.admchoice { display: inline-flex; justify-self: start; gap: 14px; }
+.admchoice button {
+  padding: 8px 0 5px; border: 0; border-bottom: 3px solid transparent; background: none;
+  font-weight: 700; color: var(--muted); cursor: pointer; white-space: nowrap;
+}
+.admchoice button:hover { color: var(--ink); }
+.admchoice button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+
+/* --- today --- */
+.admnow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px 56px; padding-block: 30px 40px; }
+.admhero { display: grid; align-content: start; justify-items: start; }
+.admdate { font-weight: 700; }
+.admhero > b { font: 800 clamp(7rem, 17vw, 13rem)/.86 var(--display); letter-spacing: -.05em; margin-block: 10px 12px; }
+.admwhat { font: 700 1.5rem/1.2 var(--display); }
+.admhero small { margin-top: 8px; color: var(--muted); font-size: .95rem; line-height: 1.5; }
+.admfield { display: flex; flex-direction: column; justify-content: space-between; gap: 16px; min-width: 0; }
+.admcrowd { --gap: calc(var(--tile-w) * .14); display: flex; flex-wrap: wrap; align-content: flex-start; gap: var(--gap); }
+.admcrowd i {
+  position: relative; flex: none; width: calc(var(--tile-w) * var(--s, 1)); aspect-ratio: 1; overflow: hidden;
+  border-radius: 22%; background: color-mix(in srgb, var(--c) 17%, var(--ground));
+  animation: admdrop .42s var(--ease-out) var(--d) both;
+}
+.admcrowd i::after {
+  content: ""; position: absolute; inset: 0; background: var(--c);
+  transform: scaleY(var(--f)); transform-origin: bottom;
+  animation: admfill .7s var(--ease-out) calc(var(--d) + .25s) both;
+}
+@keyframes admdrop { from { opacity: 0; transform: translateY(-14px) scale(.7); } }
+@keyframes admfill { from { transform: scaleY(0); } }
+.admempty { margin: 0; padding: 40px 20px; border: 2px dashed var(--line); border-radius: 14px; text-align: center; color: var(--muted); }
+.admlegend { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin: 0; }
+.admlegend i { display: inline-block; width: 13px; height: 13px; border-radius: 22%; margin-inline-end: 7px; vertical-align: -1px; background: var(--c); }
+.admlegend .admnote { margin: 0; }
+.admread { margin-inline-start: auto; }
+
+.admstats { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 22px 24px; }
+.admstat dt { font-size: .95rem; line-height: 1.3; }
+.admstat dd { margin: 0; display: grid; }
+.admstat b { font: 700 2.3rem/1.15 var(--display); letter-spacing: -.02em; }
+.admstat small { color: var(--muted); font-size: .88rem; line-height: 1.3; }
+@media (min-width: 860px) {
+  .admnow { grid-template-columns: auto minmax(0, 1fr); }
+  .admcrowd { --s: 1.35; }
+  .admnow .admstats { grid-column: 1 / -1; grid-template-columns: repeat(5, 1fr); }
+}
+
+/* --- ruled sections --- */
+.admsec { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px 48px; padding-block: 20px 44px; border-top: 3px solid var(--ink); }
+.admside { display: grid; align-content: start; justify-items: start; gap: 10px; }
+.adm h2, .adm h3 { margin: 0; font-family: var(--display); line-height: 1.2; }
+.adm h2 { font-size: 1.5rem; font-weight: 800; }
+.adm h3 { font-size: 1.05rem; }
+.admmain { min-width: 0; }
+@media (min-width: 860px) { .admsec { grid-template-columns: 210px minmax(0, 1fr); } }
+.admnote, .admfoot { margin: 4px 0 0; color: var(--muted); font-size: .92rem; line-height: 1.45; }
+.admside .admnote { margin: 0; }
+.admfoot { max-width: 44rem; padding-top: 14px; border-top: 1px solid var(--line); }
+.admerr { margin: 12px 0 0; color: var(--bad); font-weight: 600; }
+.admboard { scroll-margin-top: 12px; }
+
+/* --- columns: the trend, and how far players get --- */
+.admchart { position: relative; margin-top: 8px; padding-top: 20px; }
+.admmax { position: absolute; top: 0; left: 0; color: var(--muted); font-size: .82rem; }
+.admbars { display: flex; border-top: 1px solid var(--line); }
+.admbars button { flex: 1 1 0; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.admbars button:hover .admcol { background: var(--cobalt-soft); }
+.admbars button[aria-pressed="true"] .admcol { background: var(--cobalt-soft); border-bottom-color: var(--ink); }
+.admbars button:focus-visible { outline-offset: -3px; }
+.admcol { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 210px; border-bottom: 2px solid var(--line); }
+.admcol i { flex: none; width: 74%; max-width: 26px; background: var(--c); }
+.admcol i:first-of-type { border-radius: 4px 4px 0 0; }
+/* the gap between the two parts, cut out of the lower one so the heights still add up */
+.admcol i + i { border-top: 2px solid var(--ground); background-clip: padding-box; }
+.admtick { display: flex; justify-content: center; height: 22px; color: var(--muted); font-size: .8rem; line-height: 24px; white-space: nowrap; }
+.admspread { list-style: none; margin: 12px 0 32px; padding: 0; display: flex; }
+.admspread li { flex: 1 1 0; min-width: 0; }
+.admspread .admcol { height: 130px; }
+.admspread .admcol i { max-width: 52px; background: var(--ink); }
+.admspread b { font-size: .9rem; line-height: 20px; }
+
+/* --- words --- */
+.admcover { padding: 30px 20px; border: 2px dashed var(--line); border-radius: 14px; text-align: center; }
+.admcover p { margin: 0 0 12px; }
+.admcols { display: grid; gap: 32px 40px; }
+.admcols h3:not(:first-child) { margin-top: 30px; }
+@media (min-width: 600px) { .admcols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1060px) { .admcols.three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; } }
+.admwords { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 7px; }
+.admwords li { display: grid; grid-template-columns: minmax(0, 1fr) 2.7em 3.4em; align-items: center; gap: 6px; }
+.admwords li > b { text-align: end; font-family: var(--display); font-weight: 700; }
+.admwords small { color: var(--muted); font-size: .84rem; text-align: end; direction: ltr; }
+.admword { position: relative; display: flex; gap: 2px; min-width: 0; }
+/* Hebrew starts at the right, so the fill does too; a long word's tiles narrow to fit */
+.admword i {
+  display: grid; place-items: center; flex: 0 1 23px; min-width: 0; height: 25px; border-radius: 5px;
+  background: linear-gradient(to left, color-mix(in srgb, var(--ink) 32%, var(--paper)) var(--f), var(--paper) 0);
+  font: 600 1rem/1 var(--display);
+}
+.admmore { margin-top: 8px; padding: 8px 0; border: 0; background: none; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+
+.admwords.misses li { grid-template-columns: minmax(0, 1fr) 2.7em 5.6em; }
+@media (min-width: 600px) { .admwords.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; } }
+.admplaces { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.admplaces li { display: grid; grid-template-columns: 7em minmax(0, 1fr) 2.7em 3em; align-items: center; gap: 8px; }
+.admplaces i { width: var(--f); min-width: 2px; height: 14px; border-radius: 4px 0 0 4px; background: var(--ink); }
+.admplaces b { text-align: end; font-family: var(--display); }
+.admplaces small { color: var(--muted); text-align: end; }
+.admnote a { color: inherit; }
+
+/* --- the table --- */
+.admscroll { overflow-x: auto; }
+.adm table { width: 100%; border-collapse: collapse; }
+.adm th, .adm td { padding: 9px 0; padding-inline-end: 16px; text-align: start; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.adm thead th { padding-top: 4px; color: var(--muted); font-size: .86rem; font-weight: 600; }
+.adm tbody th { font-weight: 400; }
+.adm tbody th button { border: 0; background: none; padding: 0; font-weight: 700; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+.adm tbody th button:hover { text-decoration-color: currentColor; }
+.adm td small, .adm tbody th small { color: var(--muted); }
+.adm tbody th small { display: block; }

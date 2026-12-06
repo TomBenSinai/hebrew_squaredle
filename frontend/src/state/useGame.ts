@@ -6,6 +6,7 @@ import { norm, withFinal } from "../lib/hebrew";
 import { useFlash } from "../hooks/useFlash";
 import { findPath, makeLayout, pathCells, type Layout } from "../lib/layout";
 import { groupOfLength, hintById, letterFraction, openHints, type HintId } from "../lib/scoring";
+import { addMiss } from "./misses";
 import { playerId, progressStore } from "./progressStore";
 
 export const MIN_LEN = 4;
@@ -249,6 +250,7 @@ export function useGame(date: string | null): { game: Game | null; error: string
     const settle = (r: Hit | null) => {
       if (dateRef.current !== date) return;
       if (!r) {
+        addMiss(date, key, path.map(i => layout.base[i]));
         answer(say.notInList(key));
         return;
       }

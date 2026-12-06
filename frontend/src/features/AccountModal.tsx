@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type FormEvent } from "react";
 import { api, ApiError } from "../api/client";
 import type { AuthInfo, User } from "../api/types";
-import { Button, GoogleLogo, Modal, SheetBody } from "../components";
+import { Button, GoogleLogo, LinkButton, Modal, SheetBody } from "../components";
 import { deleteAccount, logOut, NotSyncedError, type AuthNotice } from "../state/auth";
 import { Avatar } from "./Avatar";
 import "./AccountModal.css";
@@ -233,6 +233,7 @@ function SignedIn({ user, savedDays, onUser }:
       {error && <p className="accterr" role="alert">{error}</p>}
 
       <div className="acctactions" style={{ "--i": 3 } as CSSProperties}>
+        {user.admin && <LinkButton className="acctadmin" href="/admin">לוח הניהול</LinkButton>}
         <Button onClick={() => run(logOut)} disabled={busy}>התנתקות</Button>
         <p className="acctfine">ההתקדמות נשארת בחשבון, והמכשיר הזה יתחיל מחדש.</p>
       </div>
