@@ -3,10 +3,13 @@
   "skin": {"name": "hanukkah", "day": 6, "gift": true},
   "required": [
     "חשמונאי",
-    "מורדים",
-    "חירות"
+    "חופש",
+    "מצביא",
+    "אומץ"
   ],
   "words": [
+    "מורדים",
+    "חירות",
     "חנוכה",
     "חנוכייה",
     "סביבון",
@@ -51,8 +54,9 @@
     "הללו",
     "גדול"
   ],
-  "min_words": 3,
+  "min_words": 4,
   "settings": {
-    "main_zipf": 4.0
+    "min_longest": 7,
+    "max_longest": 7
   }
 }

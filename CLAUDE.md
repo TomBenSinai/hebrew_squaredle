@@ -49,6 +49,13 @@ docker compose exec backend python -m unittest discover -s tests -v     # backen
 ## Ground rules
 
 - `boards/daily/*.json` are the record of played days. **Never regenerate today or past days** unless explicitly asked (it resets players' saved progress). Word-list or setting changes should only be applied to future days (`--start <tomorrow> --force`).
+- **Never ship a board flooded with bonus words**: a daily board has at most one bonus
+  word per main word, themed and special days included (ריבועוני: at most 20 bonus words).
+  `main_zipf` switches `max_bonus_ratio` off and turns every less common word into bonus
+  (Hanukkah 2026 got 440-660 bonus words a day), so don't use it on a daily board without a
+  `max_bonus` no higher than `min_main`; this overrides the `main_zipf` tip in `docs/BOARDS.md`.
+  If a theme is too crowded, change or drop `required` words instead. `relax` can loosen
+  both caps, so check the main/bonus counts of every generated board before keeping it.
 - After any board change: run the tests.
 - `test_wordgame.py` generates real boards, so the full run takes minutes. Only run
   it when the change can reach board generation — `wordgame.py`, `generate_days.py`,
