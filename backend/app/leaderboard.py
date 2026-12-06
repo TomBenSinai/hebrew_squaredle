@@ -1,20 +1,22 @@
 """The leaderboard: who did best on a day, and who keeps coming back.
 
-  GET /api/leaderboard/{date}          {day: {...}, streaks: {...}}
+  GET /api/leaderboard/{date}          {day, streaks, done, doneStreaks}
   GET /api/leaderboard/{date}/stats    {avgWords, avgFraction}: everyone's average, no names or counts
 
 Only players who chose a nickname (an account's, see auth.py) are listed. Every
 player, listed or not, also gets their own place (`me`), counted among the listed.
 `day_stats` counts everyone, listed or not, but names no one.
 
-Both lists read `on_day` (progress.py): what a player found on the board's own
+All the lists read `on_day` (progress.py): what a player found on the board's own
 day, so archive play never counts.
 
 - day: most main words, then most bonus words, then who finished first.
 - streaks: days in a row with a main word found on the day, up to today. A
   streak still counts through yesterday until today's board is played.
+- done, doneStreaks: boards completed (every main word, on the day), each row with
+  the total and the current run of completed days; ranked by the one or the other.
 
-ריבועוני ("mini-<date>", logged-in players only) has its own of both: its rows
+ריבועוני ("mini-<date>", logged-in players only) has its own of each: its rows
 in `on_day` are filed under its id, so the two games never mix.
 """
 
@@ -106,6 +108,20 @@ def streak_board(listed: dict[str, dict], me: str | None, mini: bool = False) ->
     return _ranked(rows, lambda r: (-r["streak"], -r["days"]), listed, me)
 
 
+def done_boards(listed: dict[str, dict], me: str | None, mini: bool = False) -> dict:
+    """Who completed the most boards of one game, in total and in a row."""
+    today, dates = config.today(), mini_dates() if mini else playable_dates()
+    if mini:
+        today = MINI + today
+    who = list(listed) + ([me] if me and me not in listed else [])
+    done = {p: {x for x in days if is_mini(x) == mini} for p, days in repo().days_done(who).items()}
+    rows = [{"player_id": p, "total": len(days), "streak": streak(days, dates, today)}
+            for p, days in done.items() if days]
+    return {"done": _ranked(rows, lambda r: (-r["total"], -r["streak"]), listed, me),
+            "doneStreaks": _ranked([r for r in rows if r["streak"] > 0],
+                                   lambda r: (-r["streak"], -r["total"]), listed, me)}
+
+
 def day_stats(d: Day) -> dict:
     """How everyone did on the day, for the progress bar: their average words and
     share of the main letters (0..1), or nulls while too few have played. How
@@ -120,7 +136,8 @@ def day_stats(d: Day) -> dict:
 @router.get("/{date}")
 def leaderboard(d: Day = Depends(day), me: str | None = Depends(_maybe_player)):
     listed = _listed()
-    return {"day": day_board(d, listed, me), "streaks": streak_board(listed, me, d.mini)}
+    return {"day": day_board(d, listed, me), "streaks": streak_board(listed, me, d.mini),
+            **done_boards(listed, me, d.mini)}
 
 
 @router.get("/{date}/stats")

@@ -181,6 +181,49 @@ class TestStreaks(LeaderboardBase):
         self.assertEqual(leaderboard.streak({"2026-09-01"}, dates, "2026-09-04"), 0)
 
 
+class TestDone(LeaderboardBase):
+    def finish_on(self, c: TestClient, *dates: str):
+        for d in dates:
+            self.today = d
+            self.put(c, d, words(d, 999))
+
+    def rows(self, part: dict) -> list[tuple]:
+        return [(r["rank"], r["name"], r["total"], r["streak"]) for r in part["top"]]
+
+    def test_ranked_by_total_and_by_streak(self):
+        a, b, c = (self.player(f"{n}@example.com", n) for n in ("many", "fresh", "never"))
+        self.finish_on(a, D1, D2)
+        self.finish_on(b, D3)
+        self.put(c, D3, words(D3, 1))                  # played, not completed
+        self.today = "2026-09-06"                      # many's run broke on D3
+        got = self.board(a, D3)
+        self.assertEqual(self.rows(got["done"]), [(1, "many", 2, 0), (2, "fresh", 1, 1)])
+        self.assertEqual(self.rows(got["doneStreaks"]), [(1, "fresh", 1, 1)])
+        self.assertIsNone(got["doneStreaks"]["me"])
+
+    def test_a_day_played_but_not_completed_breaks_the_run(self):
+        a = self.player("a@example.com", "aa")
+        self.finish_on(a, D1)
+        self.today = D2
+        self.put(a, D2, words(D2, 1))
+        self.finish_on(a, D3)
+        got = self.board(a, D3)
+        self.assertEqual((got["done"]["top"][0]["total"], got["done"]["top"][0]["streak"]), (2, 1))
+        self.assertEqual(got["streaks"]["top"][0]["streak"], 3)
+
+    def test_archive_completions_do_not_count(self):
+        a = self.player("a@example.com", "late")
+        self.today = D2
+        self.put(a, D1, words(D1, 999))
+        self.assertEqual((self.board(a, D2)["done"]["top"], self.board(a, D2)["done"]["me"]), ([], None))
+
+    def test_an_unlisted_player_still_gets_their_place(self):
+        hidden = self.player("a@example.com", None)
+        self.finish_on(hidden, D1)
+        me = self.board(hidden)["done"]["me"]
+        self.assertEqual((me["rank"], me["listed"], me["total"], me["streak"]), (1, False, 1, 1))
+
+
 class TestStats(LeaderboardBase):
     def stats(self, date: str = D1) -> dict:
         r = self.client().get(f"/api/leaderboard/{date}/stats")

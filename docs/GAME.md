@@ -59,12 +59,16 @@ waits on today's page.
 The trophy under the board opens טבלת המובילים. Until a player first opens it, the
 trophy wears an amber dot, and today's page shows a "חדש!" note just above that row
 pointing down at it (once; closing it counts as seen, `ribuon:seen:leaders`). The older
-login note waits until this one is gone. It has two tabs:
+login note waits until this one is gone. It has three tabs:
 
 - **היום**: today's board, by main words found; a tie goes to whoever finished the
   board first, then to more bonus words. Equal rows share a place.
 - **רצפים**: days in a row on which the player found at least one main word on that
   day's own board. A streak stays alive through yesterday until today is played.
+- **השלמות**: boards completed (every main word, on the board's own day), with two
+  numbers per player: סה״כ, all of them, and ברצף, the current run of completed days.
+  Tapping a column's name ranks by it; it opens on סה״כ. A day that was played but not
+  completed breaks this run, not the one in רצפים.
 
 Only progress saved on the board's own day (Israel time) counts, so playing old days
 from the archive can't climb a ranking or fill a streak gap. Only accounts that gave

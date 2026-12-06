@@ -74,7 +74,7 @@ class TestMini(Base):
         self.assertEqual([r["streak"] for r in mini["streaks"]["top"]], [1])
         # the big board's lists know nothing of it
         big = c.get(f"/api/leaderboard/{TODAY}").json()
-        self.assertEqual((big["day"]["top"], big["streaks"]["top"]), ([], []))
+        self.assertEqual((big["day"]["top"], big["streaks"]["top"], big["done"]["top"]), ([], [], []))
         self.assertEqual(c.get(f"/api/leaderboard/{MINI}/stats").status_code, 200)
         # and logged out there is no ריבועוני list at all
         self.assertEqual(self.client().get(f"/api/leaderboard/{MINI}").status_code, 401)

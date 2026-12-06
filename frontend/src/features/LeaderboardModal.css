@@ -17,7 +17,7 @@
 .leadgame.mini.on { border-bottom-color: var(--amber-fill); }
 .leadgame:focus-visible { outline: 3px solid var(--cobalt); outline-offset: 2px; border-radius: 4px; }
 
-/* two tabs, the chosen one on a lit tile */
+/* the tabs, the chosen one on a lit tile */
 .leadtabs {
   display: flex; gap: 4px;
   margin-top: 12px; padding: 4px;
@@ -64,6 +64,26 @@
 .leadscore { color: var(--muted); font-size: .92rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .leadscore b { color: var(--ink); }
 .leadbonus { margin-inline-start: 6px; color: var(--amber); font-weight: 600; }
+/* השלמות: two columns of numbers, the one ranked by in full ink. Their names
+   above are the switch between them, and sit exactly over the numbers. */
+.leadcols, .leadnums { --col: 2.75rem; display: grid; grid-template-columns: var(--col) var(--col); }
+.leadcols { justify-content: end; margin-top: 8px; padding-inline: 4px; border-bottom: 1.5px solid var(--line); }
+.leadcols + .leadlist { margin-top: 0; }
+.leadsort {
+  margin-bottom: -1.5px; padding: 8px 0;
+  border: 0; border-bottom: 3px solid transparent; background: none;
+  font: inherit; font-weight: 600; font-size: .85rem; color: var(--muted);
+  cursor: pointer;
+}
+.leadsort.on { color: var(--ink); border-bottom-color: var(--cobalt); }
+.leadsort:focus-visible { outline: 3px solid var(--cobalt); outline-offset: -2px; border-radius: 4px; }
+.leadnums { align-items: baseline; text-align: center; font-size: 1.02rem; }
+.leadnums .on { font-family: var(--display); font-weight: 800; font-size: 1.2rem; color: var(--ink); }
+.leadlist.done .leadrow { grid-template-columns: 1.7em 1fr auto; gap: 8px; }
+/* a small phone: the faces make way for the names */
+@media (max-width: 374px) {
+  .leadlist.done :is(.avatar, .leadtag) { display: none; }
+}
 /* the player's own row: its highlight reaches 6px past the list on each side, so
    the rank, face, name and score stay in line with every other row */
 .leadrow.me {

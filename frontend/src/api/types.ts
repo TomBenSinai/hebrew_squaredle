@@ -151,6 +151,8 @@ export interface MyPlace {
 
 export interface DayRow { main: number; bonus: number; done: boolean }
 export interface StreakRow { streak: number; days: number }
+/** boards completed on their own day: how many, and the current run of days */
+export interface DoneRow { total: number; streak: number }
 
 export interface Ranking<Row> {
   /** listed players with a row */
@@ -162,6 +164,10 @@ export interface Ranking<Row> {
 export interface Leaderboard {
   day: Ranking<DayRow> & { date: string; mainTotal: number };
   streaks: Ranking<StreakRow>;
+  /** boards completed, ranked by the total */
+  done: Ranking<DoneRow>;
+  /** the same, ranked by the current run (players without one left out) */
+  doneStreaks: Ranking<DoneRow>;
 }
 
 /** Everyone's average on a day, counted on the day itself; no names, no counts.

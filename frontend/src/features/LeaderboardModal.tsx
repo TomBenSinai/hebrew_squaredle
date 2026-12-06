@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { api } from "../api/client";
-import type { DayRow, Leaderboard, MyPlace, Ranked, StreakRow, User } from "../api/types";
+import type { DayRow, DoneRow, Leaderboard, MyPlace, Ranked, StreakRow, User } from "../api/types";
 import { Button, GridIcon, Loader, Modal, SheetBody } from "../components";
 import { playerId, progressStore } from "../state/progressStore";
 import { Avatar } from "./Avatar";
@@ -21,14 +21,17 @@ interface Props {
   onAccount: () => void;
 }
 
-type Tab = "day" | "streaks";
+type Tab = "day" | "streaks" | "done";
+/** what השלמות is ranked by */
+type DoneSort = "total" | "streak";
 
 /**
- * Today's ranking and the streaks. Lists only players who picked a nickname;
+ * Today's ranking, the streaks and the boards completed. Lists only players who picked a nickname;
  * everyone else sees their own place in it too. Only play on a board's own day counts.
  */
 export function LeaderboardModal({ open, onClose, date, mini, startMini, user, onAccount }: Props) {
   const [tab, setTab] = useState<Tab>("day");
+  const [doneBy, setDoneBy] = useState<DoneSort>("total");
   // the game picked in the card; until one is, the game being played. Cleared
   // on closing, so the next opening starts there again, and fetches only that
   const [picked, setGame] = useState<"daily" | "mini" | null>(null);
@@ -50,7 +53,8 @@ export function LeaderboardModal({ open, onClose, date, mini, startMini, user, o
     return () => ctl.abort();
   }, [open, board, user?.nickname, user?.nicknameReal, user?.showPicture]);
 
-  const part = data?.[tab];
+  const part = data?.[tab === "done" && doneBy === "streak" ? "doneStreaks" : tab];
+  const hasRows = !!part && (part.top.length > 0 || !!part.me);
   return (
     <Modal open={open} onClose={onClose} title="טבלת המובילים" sheetClassName="leadcard">
       <SheetBody className="leadbody">
@@ -69,10 +73,13 @@ export function LeaderboardModal({ open, onClose, date, mini, startMini, user, o
         <div className="leadtabs" role="tablist" aria-label="טבלה">
           <TabButton on={tab === "day"} onClick={() => setTab("day")}>היום</TabButton>
           <TabButton on={tab === "streaks"} onClick={() => setTab("streaks")}>רצפים</TabButton>
+          <TabButton on={tab === "done"} onClick={() => setTab("done")}>השלמות</TabButton>
         </div>
         <p className="leadfine">
           {tab === "day"
             ? "לפי מספר המילים, ואז מילות הבונוס. בתיקו: מי שסיים ראשון."
+            : tab === "done"
+            ? "לוחות שמצאתם בהם את כל המילים, ביום של הלוח."
             : game === "mini"
             ? "ימים ברצף שבהם מצאתם מילה בריבועוני של אותו יום."
             : "ימים ברצף שבהם מצאתם מילה בלוח של אותו יום. משחק בארכיון לא נספר."}
@@ -80,17 +87,28 @@ export function LeaderboardModal({ open, onClose, date, mini, startMini, user, o
 
         {failed && !data && <p className="leadempty">אין חיבור לשרת. נסו שוב בעוד רגע.</p>}
         {!failed && !data && <div className="leadempty"><Loader /></div>}
-        {data && part && (part.top.length || part.me
-          ? <ol className="leadlist" role="tabpanel">
+        {/* the columns' names, and the way to rank by either */}
+        {data && tab === "done" && data.done && (data.done.top.length > 0 || data.done.me) && (
+          <div className="leadcols" role="group" aria-label="דירוג לפי">
+            <SortButton on={doneBy === "total"} onClick={() => setDoneBy("total")}>סה״כ</SortButton>
+            <SortButton on={doneBy === "streak"} onClick={() => setDoneBy("streak")}>ברצף</SortButton>
+          </div>
+        )}
+        {data && part && (hasRows
+          ? <ol className={"leadlist" + (tab === "done" ? " done" : "")} role="tabpanel">
               {withMe(part.top, part.me, user).map((r, k) => r === GAP
                 ? <li key="gap" className="leadgap" aria-hidden="true">⋯</li>
                 : <Row key={k} row={r} index={k}>{tab === "day"
                     ? <DayScore row={r as Ranked & DayRow} total={data.day.mainTotal} />
+                    : tab === "done"
+                    ? <DoneScore row={r as Ranked & DoneRow} by={doneBy} />
                     : <StreakScore row={r as Ranked & StreakRow} />}
                   </Row>)}
             </ol>
           : <p className="leadempty" role="tabpanel">
-              {tab === "day" ? "עוד אף אחד לא בטבלה היום. אולי אתם הראשונים?" : "עוד אין רצפים בטבלה."}
+              {tab === "day" ? "עוד אף אחד לא בטבלה היום. אולי אתם הראשונים?"
+                : tab === "done" && doneBy === "total" ? "עוד אף אחד לא השלים לוח. אולי אתם הראשונים?"
+                : "עוד אין רצפים בטבלה."}
             </p>)}
 
         {data && !user?.nickname && <JoinHint user={user} onAccount={onAccount} />}
@@ -102,6 +120,14 @@ export function LeaderboardModal({ open, onClose, date, mini, startMini, user, o
 function TabButton({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button type="button" role="tab" aria-selected={on} className={"leadtab" + (on ? " on" : "")} onClick={onClick}>
+      {children}
+    </button>
+  );
+}
+
+function SortButton({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" aria-pressed={on} className={"leadsort" + (on ? " on" : "")} onClick={onClick}>
       {children}
     </button>
   );
@@ -157,6 +183,16 @@ function DayScore({ row, total }: { row: DayRow; total: number }) {
 
 function StreakScore({ row }: { row: StreakRow }) {
   return <><b>{row.streak}</b> {row.streak === 1 ? "יום" : "ימים"}</>;
+}
+
+/** Two numbers under their column's name; the one ranked by stands out. */
+function DoneScore({ row, by }: { row: DoneRow; by: DoneSort }) {
+  return (
+    <span className="leadnums">
+      <span className={by === "total" ? "on" : undefined}>{row.total}</span>
+      <span className={by === "streak" ? "on" : undefined}>{row.streak || "–"}</span>
+    </span>
+  );
 }
 
 /** How to get on the list, for a player who isn't on it. */

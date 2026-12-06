@@ -188,6 +188,17 @@ class ProgressRepo:
                     out[r["player_id"]].add(r["date"])
         return out
 
+    def days_done(self, players: list[str]) -> dict[str, set[str]]:
+        """For each of `players`, the dates they found every main word on the day itself."""
+        out: dict[str, set[str]] = {p: set() for p in players}
+        with self._tx() as db:
+            for i in range(0, len(players), 500):
+                chunk = players[i:i + 500]
+                for r in db.execute(f"SELECT player_id, date FROM on_day WHERE done_at IS NOT NULL AND player_id IN "
+                                    f"({','.join('?' * len(chunk))})", chunk):
+                    out[r["player_id"]].add(r["date"])
+        return out
+
     @staticmethod
     def _get(db: sqlite3.Connection, player: str, date: str) -> dict | None:
         row = db.execute("SELECT found, rot FROM progress WHERE player_id = ? AND date = ?",
