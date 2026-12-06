@@ -13,7 +13,7 @@
   flex-direction: column;
   gap: 10px;
 }
-.tools { display: flex; align-items: center; gap: 8px; }
+.tools { position: relative; display: flex; align-items: center; gap: 8px; }
 /* rotate turns the board; the way out to other days and the leaderboard sit at the row's other end */
 .tools .toolsend { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
 /* Every press turns the icon another quarter, the way the board goes, and it stays there.

@@ -41,3 +41,42 @@
 @media (prefers-reduced-motion: reduce) {
   .tutcue .counter, .tutcue .counter .chev { animation: none; }
 }
+
+/* Step 3's coach mark: the screen dims, the count stays lit above the dim, and a
+   bubble under it points up at it, bobbing toward it. */
+.tutdim {
+  position: fixed; inset: 0; z-index: 30;
+  background: rgba(8, 8, 8, .6);
+  animation: tutfade .3s ease both;
+}
+.tutspot { position: relative; z-index: 31; }
+/* the bubble says what the step's line says; the line would only peek out under it */
+.tutorial.coaching .tutstep { visibility: hidden; }
+.tutspot .score {
+  margin: -8px -10px; padding: 8px 10px;
+  border-radius: 14px; background: var(--ground);
+}
+.tutcoach {
+  position: absolute; top: calc(100% + 18px); inset-inline: 0;
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--ink); border-radius: 12px;
+  background: var(--paper); color: var(--ink);
+  font-weight: 600; font-size: 1.05rem; line-height: 1.35;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  animation: rise .35s var(--ease-out) both, tutbob 1.2s ease-in-out .35s infinite;
+}
+.tutcoach svg { flex: none; }
+/* the bubble's tail, under the count's number */
+.tutcoach::before {
+  content: ""; position: absolute; top: -9px; inset-inline-start: 26px;
+  width: 14px; height: 14px; transform: rotate(45deg);
+  background: var(--paper);
+  border-top: 1.5px solid var(--ink); border-left: 1.5px solid var(--ink);
+}
+@keyframes tutfade { from { opacity: 0; } }
+@keyframes tutbob {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -6px; }
+}

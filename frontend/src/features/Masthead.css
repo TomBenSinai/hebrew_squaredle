@@ -73,8 +73,12 @@
   border: 7px solid transparent; border-top: 0; border-bottom: 7px solid var(--cobalt);
 }
 /* Above the row under the board, pointing down at the trophy: the last pill of
-   that row (40px), so its centre is 20px from the end. */
-.news.to-leaders { margin-top: 0; margin-bottom: -2px; }
+   that row (40px), so its centre is 20px from the end. It floats over the board's
+   space instead of taking a row of its own, so the board keeps its full size. */
+.news.to-leaders {
+  position: absolute; bottom: calc(100% + 8px); inset-inline-end: 0; z-index: 5;
+  margin: 0;
+}
 .news.to-leaders::before {
   top: auto; bottom: -6px; inset-inline-end: 13px;
   border-bottom: 0; border-top: 7px solid var(--cobalt);

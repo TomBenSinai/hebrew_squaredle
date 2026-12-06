@@ -284,12 +284,12 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
             tileRefs={tileRefs} handlers={handlers} />
         </div>
 
-        {showLeadersNews && (
-          <News to="leaders" onOpen={openLeaders} onDismiss={() => { markSeen("leaders"); setLeadersSeen(true); }}>
-            טבלת המובילים: מי מצא הכי הרבה מילים היום, ומי שומר על רצף הכי ארוך. הוסיפו את השם שלכם והצטרפו.
-          </News>
-        )}
         <div className="tools">
+          {showLeadersNews && (
+            <News to="leaders" onOpen={openLeaders} onDismiss={() => { markSeen("leaders"); setLeadersSeen(true); }}>
+              טבלת המובילים: מי מצא הכי הרבה מילים היום, ומי שומר על רצף הכי ארוך. הוסיפו את השם שלכם והצטרפו.
+            </News>
+          )}
           <SpinButton turns={turns} onClick={spin} dreidel={dreidel} />
           <span className="toolsend">
             {found.length > 0 && <SharePill round={showToday && narrow} onClick={shareProgress} />}

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Pill } from "../components";
 import type { FoundWord, PublicBoard } from "../api/types";
 import { useFlash } from "../hooks/useFlash";
@@ -72,6 +72,15 @@ export function Tutorial({ onDone }: { onDone: () => void }) {
 
   const next = WORDS[found.length];
   const step = next ? found.length : listed ? 3 : 2;
+  // Step 3: players looked at the board and missed the count up top. A beat after the
+  // last word lands, the screen dims around the count and a bubble points at it.
+  const cueing = step === 2 && !wordsOpen;
+  const [coach, setCoach] = useState(false);
+  useEffect(() => {
+    if (!cueing) { setCoach(false); return; }
+    const t = setTimeout(() => setCoach(true), 900);
+    return () => clearTimeout(t);
+  }, [cueing]);
 
   const submit = (path: number[]) => {
     const key = path.map(i => layout.letters[i]).join("");
@@ -104,7 +113,7 @@ export function Tutorial({ onDone }: { onDone: () => void }) {
   const flash = flashWord ? { cells: findPath(layout, flashWord) ?? [], bonus: false } : null;
 
   return (
-    <section className="play tutorial" aria-label="איך משחקים">
+    <section className={"play tutorial" + (coach ? " coaching" : "")} aria-label="איך משחקים">
       <MastheadFrame when={<><b>איך משחקים</b> · {step + 1} מתוך {STEPS.length}</>}>
         {step < 3
           ? <Pill className="tutskip" onClick={onDone}>דילוג</Pill>
@@ -114,11 +123,18 @@ export function Tutorial({ onDone }: { onDone: () => void }) {
       {/* the first step is only the swipe: the score comes in with the first word.
           Step 3 points at what to tap: the count. */}
       {step > 0 && (
-        <div className={step === 2 && !wordsOpen ? "tutnew tutcue" : "tutnew"}>
+        <div className={"tutnew" + (cueing ? " tutcue" : "") + (coach ? " tutspot" : "")}>
           <Score found={found.length} total={WORDS.length} bonus={0} rank={rankFor(fraction)}
             fraction={fraction} onOpen={openWords} />
+          {coach && (
+            <div className="tutcoach" aria-hidden="true" onClick={openWords}>
+              <ArrowUp />
+              לחצו כאן כדי לראות את המילים שמצאתם
+            </div>
+          )}
         </div>
       )}
+      {coach && <div className="tutdim" aria-hidden="true" />}
 
       {/* one live region whose text changes, so screen readers read every step */}
       <p className="tutstep" aria-live="polite">
@@ -154,5 +170,15 @@ export function Tutorial({ onDone }: { onDone: () => void }) {
       <DefinitionModal word={defWord} onClose={() => setDefWord(null)} onShow={showOnBoard} />
       <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
     </section>
+  );
+}
+
+/** The coach bubble's arrow, pointing up at the count. */
+function ArrowUp() {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+      <path d="M12 20V5M5.5 11 12 4.5 18.5 11" fill="none" stroke="currentColor" strokeWidth="2.6"
+        strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
