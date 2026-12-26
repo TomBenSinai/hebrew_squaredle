@@ -1,0 +1,59 @@
+/* after a name on the leaderboard: small, but a full-size tap target */
+.awardbadge {
+  position: relative; flex: none; display: grid; place-items: center;
+  border: 0; background: none; padding: 0; cursor: pointer; color: var(--amber);
+}
+.awardbadge::after { content: ""; position: absolute; inset: -11px -5px; }
+.awardbadge svg { display: block; height: 1.35em; width: auto; }
+.awardbadge:hover svg { transform: scale(1.12); }
+
+.modal .sheet.awardcard { height: auto; max-height: min(88%, 640px); max-width: 400px; }
+.awardbody { display: grid; gap: 10px; padding: 0 22px 22px; overflow-y: auto; text-align: center; }
+.awardbody p { margin: 0; font-size: 1.05rem; line-height: 1.5; }
+.awardbody .awardhow { font-weight: 700; }
+.awardbody .awardwho { color: var(--muted); font-size: .95rem; }
+.awardbody .btn { margin-top: 6px; padding-block: 11px; }
+
+/* The medal rolls in from the right along the floor. It turns once for the way it
+   covers (its circumference), so it rolls rather than slides. */
+.awardstage {
+  --d: 128px; --way: calc(var(--d) * 3.1416);
+  display: grid; justify-items: center; align-items: end;
+  margin-inline: -22px; padding: 22px 0 14px; overflow: hidden;
+  border: 0; background: var(--amber-soft); cursor: pointer;
+}
+.awardstage:focus-visible { outline-offset: -4px; }
+.awardcoin {
+  display: grid; place-items: center; width: var(--d); height: var(--d); border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, #FFE08A 0 56%, #D99A1E 57% 60%, #F3BE48 61%);
+  box-shadow: inset 0 0 0 3px #B97E12;
+  color: #5A3A05;
+}
+.awardcoin svg { width: 78px; height: auto; }
+.awardcoin .hanukkiah { color: #5A3A05; }
+.awardcoin .hanukkiah .candle { fill: #1D4E9E; opacity: 1; }
+.awardcoin .hanukkiah .flame { fill: #E2520C; filter: none; }
+
+.modal.open .awardcoin { animation: awardroll 1.5s both; }
+@keyframes awardroll {
+  0% { transform: translateX(var(--way)) rotate(360deg); animation-timing-function: cubic-bezier(.2, .6, .4, 1); }
+  74% { transform: translateX(calc(var(--way) * -.05)) rotate(-18deg); animation-timing-function: ease-in-out; }
+  89% { transform: translateX(calc(var(--way) * .014)) rotate(5deg); animation-timing-function: ease-in-out; }
+  100% { transform: none; }
+}
+/* once it rests, the candles come one by one, the shamash first */
+.modal.open .awardcoin .hanukkiah g:not(.menorah) { animation: awardlight .3s ease both; animation-delay: calc(1.35s + var(--n, 0) * .13s); }
+.awardcoin .hanukkiah g:nth-child(3) { --n: 1; }
+.awardcoin .hanukkiah g:nth-child(4) { --n: 2; }
+.awardcoin .hanukkiah g:nth-child(5) { --n: 3; }
+.awardcoin .hanukkiah g:nth-child(6) { --n: 4; }
+.awardcoin .hanukkiah g:nth-child(7) { --n: 5; }
+.awardcoin .hanukkiah g:nth-child(8) { --n: 6; }
+.awardcoin .hanukkiah g:nth-child(9) { --n: 7; }
+.awardcoin .hanukkiah g:nth-child(10) { --n: 8; }
+@keyframes awardlight { from { opacity: 0; } }
+/* and the heart beats twice */
+.modal.open .awardstage.words .awardcoin path:last-child {
+  transform-box: fill-box; transform-origin: center; animation: awardbeat .45s ease-in-out 1.4s 2;
+}
+@keyframes awardbeat { 40% { transform: scale(1.3); } }

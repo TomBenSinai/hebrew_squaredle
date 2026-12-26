@@ -1,5 +1,9 @@
-"""Achievements earned across days. For now one: שמונה נרות, every Hanukkah
-board solved (all its main words). A board counts whenever it was solved, on
+"""Achievements shown beside a name on the leaderboard (frontend/src/features/Award.tsx
+draws and explains them).
+
+"words", מילה טובה: the admin thanked them for a word they reported (admin.py).
+
+"hanukkah", שמונה נרות: every Hanukkah board solved (all its main words). A board counts whenever it was solved, on
 its day or from the archive later, so a missed day can still be made up.
 
 The Hanukkah boards are the days whose theme wears the "hanukkah" skin
@@ -12,6 +16,7 @@ from .boards import all_dates, load_day
 from .deps import repo
 
 HANUKKAH = "hanukkah"
+WORDS = "words"
 
 
 def skin_dates(skin: str) -> list[str]:
@@ -46,4 +51,8 @@ def badges(players: list[str]) -> dict[str, list[str]]:
         for p, done in solved(players, days).items():
             if done >= set(days) and HANUKKAH not in out.get(p, []):
                 out.setdefault(p, []).append(HANUKKAH)
+    thanked = repo().thanked()
+    for p in players:
+        if p in thanked:
+            out.setdefault(p, []).append(WORDS)
     return out

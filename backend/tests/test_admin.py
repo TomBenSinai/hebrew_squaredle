@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from unittest import mock
 
-from app import admin, config, geo, progress
+from app import admin, config, geo, main as api, progress
 from app.boards import get_day
 from app.deps import repo
 
@@ -144,6 +144,78 @@ class TestNumbers(AdminBase):
         with mock.patch.object(progress, "MAX_MISSES", 2):
             repo().add_misses(D1, {"אבגד", normalize(got[1]["w"])})
         self.assertEqual([m["tries"] for m in self.day(D1)["misses"]], [2, 2])
+
+    def test_reports(self):
+        d = get_day(D1)
+        wrong = next(p for a in range(len(d.board.grid)) for b in d.nbrs[a] for c in d.nbrs[b] for e in d.nbrs[c]
+                     if len(p := [a, b, c, e]) == len(set(p)) and d.missed(p))
+        main, bonus = list(d.board.main)[0], list(d.board.bonus)[0]
+        send = lambda **body: self.client().post(f"/api/boards/{D1}/reports", json=body).status_code
+        self.assertEqual([send(path=wrong), send(path=wrong), send(word=main), send(word=bonus), send(word=bonus)],
+                         [200] * 5)
+        # nothing to report: no word, both, a word the board lacks, a swipe that's no word
+        self.assertEqual([send(), send(path=wrong, word=main), send(word="אבגדהו"), send(path=[0])], [422] * 4)
+        r = self.stats()["reports"]
+        self.assertEqual([(m["tries"], m["boards"]) for m in r["missing"]], [(2, 1)])
+        self.assertEqual(normalize(r["missing"][0]["w"]), d.missed(wrong))
+        self.assertEqual(r["odd"], [])                        # today's words stay covered
+        self.today = D2
+        odd = self.stats()["reports"]["odd"]
+        self.assertEqual([(normalize(o["w"]), o["tries"], o["main"]) for o in odd],
+                         [(normalize(bonus), 2, False), (normalize(main), 1, True)])
+        self.assertEqual(self.stats(mini=True)["reports"], {"missing": [], "odd": []})
+        # an old board's report shows by the day it was sent, not the board's
+        self.today = "2026-12-20"
+        self.assertEqual(self.stats(days=7)["reports"]["odd"], [])
+        self.assertEqual(send(word=main), 200)
+        self.assertEqual([o["tries"] for o in self.stats(days=7)["reports"]["odd"]], [2])
+
+    def test_report_notes(self):
+        w = list(get_day(D1).board.main)[0]
+        send = lambda note: self.client().post(f"/api/boards/{D1}/reports", json={"word": w, "note": note}).status_code
+        with mock.patch.object(progress, "MAX_NOTES", 2):
+            self.assertEqual([send(n) for n in ("  לא\n מילה ", "   ", "גסה", "אחת יותר מדי")], [200] * 4)
+        self.assertEqual(send("א" * 201), 422)
+        self.today = D2
+        row = self.stats()["reports"]["odd"][0]
+        self.assertEqual((row["tries"], row["notes"]), (4, ["גסה", "לא מילה"]))
+
+    def test_thanks(self):
+        w = list(get_day(D1).board.main)[0]
+        send = lambda c, **b: self.assertEqual(c.post(f"/api/boards/{D1}/reports", json={"word": w, **b}).status_code, 200)
+        a, b = self.player("a@example.com", "alef"), self.player("b@example.com", "bet")
+        send(a, thank=True)
+        send(b)                                               # chose not to be known
+        send(self.client(), thank=True)                       # a guest can't be
+        for c in (a, b):
+            self.put(c, D1, words(D1, 1))
+        badges = lambda: {r["name"]: r["badges"] for r in self.board(a)["day"]["top"]}
+        thanks = lambda c: c.get("/api/auth/me").json()["user"].get("thanks", [])
+        self.assertEqual((badges(), thanks(a)), ({"alef": [], "bet": []}, []))
+        by = lambda: self.stats()["reports"]["odd"][0]["by"]
+        self.today = D2
+        self.assertEqual(by(), [{"name": "alef", "email": "a@example.com", "thanked": False}])
+        say = lambda c: c.post("/api/admin/thank", json={"word": w, "kind": "odd"})
+        self.assertEqual(say(a).status_code, 404)             # only the admin's thanks count
+        self.assertEqual([say(self.boss).json()["thanked"] for _ in range(2)], [1, 0])
+        self.today = D1
+        self.assertEqual((badges(), thanks(a), thanks(b)), ({"alef": ["words"], "bet": []}, [w], []))
+        self.assertEqual(a.post("/api/auth/thanks/seen", json={"words": [w]}).status_code, 200)
+        self.assertEqual((badges()["alef"], thanks(a)), (["words"], []))
+        a.request("DELETE", "/api/auth/me", json={})
+        self.today = D2
+        self.assertEqual(by(), [])
+        self.assertEqual(repo().thanked(), set())
+
+    def test_reports_are_limited(self):
+        d = get_day(D1)
+        send = lambda w: self.client().post(f"/api/boards/{D1}/reports", json={"word": w}).status_code
+        with mock.patch.object(progress, "MAX_REPORTS", 1):
+            self.assertEqual([send(w) for w in list(d.board.main)[:2]], [200, 200])
+        self.today = D2
+        self.assertEqual(len(self.stats()["reports"]["odd"]), 1)
+        with mock.patch.object(api.report_limit, "limit", 0):
+            self.assertEqual(send(list(d.board.main)[0]), 429)
 
     def test_places_count_each_player_once_a_day(self):
         with mock.patch.object(geo, "place", lambda ip: "IL/Haifa"):

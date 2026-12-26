@@ -1,0 +1,17 @@
+.modal .sheet.reportcard { height: auto; max-height: min(86%, 560px); max-width: 400px; }
+.reportbody { display: grid; gap: 12px; padding: 16px 22px 22px; overflow-y: auto; }
+.reportbody p { margin: 0; font-size: 1.1rem; line-height: 1.45; }
+.reportbody .reporterr { color: var(--bad); font-weight: 600; font-size: .95rem; }
+.reportbody textarea {
+  width: 100%; padding: 10px 12px; resize: none;
+  border: 1.5px solid var(--line); border-radius: 10px;
+  background: var(--paper); color: var(--ink);
+  font: inherit; font-size: 16px;      /* 16px: iOS doesn't zoom in on focus */
+}
+.reportbody textarea::placeholder { color: var(--muted); }
+.reportbody textarea:focus { border-color: var(--ink); }
+.reportbody .btn { padding-block: 10px; }
+.reportthank { display: flex; align-items: flex-start; gap: 10px; font-size: .95rem; line-height: 1.4; cursor: pointer; }
+.reportthank input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--cobalt); }
+.reportbody .reportfine { color: var(--muted); font-size: .95rem; }
+.reportaward { width: 1.25em; height: 1.25em; vertical-align: -.25em; color: var(--amber); }

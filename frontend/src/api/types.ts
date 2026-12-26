@@ -120,6 +120,8 @@ export interface User {
   picture: string | null;
   /** the photo shows next to their name on the leaderboard */
   showPicture: boolean;
+  /** words they reported that we thank them for, until they've seen it (only from /auth/me) */
+  thanks?: string[];
   /** only sent to the admin: links to the panel (src/admin/) */
   admin?: true;
 }
@@ -141,7 +143,7 @@ export interface Ranked {
   picture?: string | null;
   /** this row is the asking player's */
   me: boolean;
-  /** achievements shown beside the name, e.g. "hanukkah" (all eight Hanukkah boards solved) */
+  /** achievements shown beside the name, by name (features/Award.tsx) */
   badges?: string[];
 }
 
@@ -205,6 +207,14 @@ export interface AdminSeenWord extends AdminWord { seen: number }
 /** a wrong guess: how often it was tried, and on how many boards */
 export interface AdminMiss { w: string; tries: number; boards: number }
 
+/** a word players reported; `main`: it's a main word (else bonus); `notes`: why, newest first;
+ *  `by`: the accounts that agreed to be known, to thank them */
+export interface AdminReport extends AdminMiss {
+  main: boolean;
+  notes: string[];
+  by: { name: string | null; email: string | null; thanked: boolean }[];
+}
+
 export interface AdminStats {
   today: string;
   /** the first day with numbers */
@@ -219,6 +229,8 @@ export interface AdminStats {
   accounts: { total: number; today: number; week: number; listed: number; active: number; google: number; email: number };
   words: Record<"most" | "hardest" | "bonus", AdminSeenWord[]>;
   misses: AdminMiss[];
+  /** reported in the range, on a board of any age; `odd` leaves today's board out */
+  reports: Record<"missing" | "odd", AdminReport[]>;
   /** each player counts once a day; "IL/Haifa", "US", or "" when unknown */
   places: { place: string; n: number }[];
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { api, ApiError } from "../api/client";
-import type { AdminDay, AdminDayRow, AdminMiss, AdminStats, AdminWord } from "../api/types";
+import type { AdminDay, AdminDayRow, AdminMiss, AdminReport, AdminStats, AdminWord } from "../api/types";
 import { Loader } from "../components";
 import { shortDate, weekday } from "../lib/dates";
 import "./Admin.css";
@@ -72,6 +72,7 @@ export default function Admin() {
         <Section title="ניחושים שגויים" note="מילים שניסו ולא ברשימה, בכל הלוחות בטווח. מילה אמיתית שחוזרת כאן כנראה חסרה במילון.">
           <Misses rows={stats.misses} wide />
         </Section>
+        <Reports stats={stats} onThanked={() => setTick(t => t + 1)} />
         <People stats={stats} />
         <Places stats={stats} />
         <Boards stats={stats} onPick={setPicked} />
@@ -335,6 +336,48 @@ function Misses({ rows, wide }: { rows: AdminMiss[]; wide?: boolean }) {
         <button type="button" className="admmore" onClick={() => setOpen(o => !o)}>{open ? "פחות" : "עוד ניחושים"}</button>
       )}
     </>
+  );
+}
+
+function Reports({ stats, onThanked }: { stats: AdminStats; onThanked: () => void }) {
+  const { missing, odd } = stats.reports;
+  const [failed, setFailed] = useState<string | null>(null);
+  const thank = (word: string, kind: "missing" | "odd") => {
+    if (!window.confirm(`להגיד תודה על ${word}? המדווחים יראו כרטיס תודה במשחק ויקבלו פרס בטבלת המובילים.`)) return;
+    setFailed(null);
+    api.admin.thank(word, kind).then(onThanked, () => setFailed(`${kind} ${word}`));
+  };
+  const list = (rows: AdminReport[], kind: "missing" | "odd", tag?: (r: AdminReport) => string) => rows.length ? (
+    <ol className="admwords misses">
+      {rows.map(r => (
+        <li key={r.w}>
+          <WordBar w={r.w} fill={0} /><b>{num(r.tries)}</b>
+          <small dir="rtl">{[tag?.(r), r.boards > 1 && `ב-${num(r.boards)} לוחות`].filter(Boolean).join(" · ")}</small>
+          {r.notes.length > 0 && <ul className="admwhy">{r.notes.map((n, i) => <li key={i}><bdi>{n}</bdi></li>)}</ul>}
+          {r.by.length > 0 && (
+            <div className="admby">
+              <span>{r.by.map((p, i) => (
+                <span key={i}>{i > 0 && ", "}<bdi>{p.name ?? p.email ?? "ללא שם"}</bdi>
+                  {p.email && <> <a href={`mailto:${p.email}`} dir="ltr">{p.name ? p.email : "מייל"}</a></>}</span>
+              ))}</span>
+              {r.by.some(p => !p.thanked)
+                ? <button type="button" className="pill" onClick={() => thank(r.w, kind)}>תודה</button>
+                : <b>נאמרה תודה ✓</b>}
+              {failed === `${kind} ${r.w}` && <span className="admerr" role="alert">לא נשלח, נסו שוב</span>}
+            </div>
+          )}
+        </li>
+      ))}
+    </ol>
+  ) : <p className="admnote">אין דיווחים.</p>;
+  return (
+    <Section title="דיווחי שחקנים" note="מילים ששחקנים דיווחו עליהן בטווח, גם בלוחות ישנים יותר, מספר הדיווחים על כל אחת ומה שכתבו עליה. מי שהסכים מופיע בשמו, ו&quot;תודה&quot; נותנת לו פרס.">
+      <div className="admcols">
+        <div><h3>מילים חסרות</h3><p className="admnote">ניסו, לא היו ברשימה, וביקשו להוסיף.</p>{list(missing, "missing")}</div>
+        <div><h3>מילים מוזרות</h3><p className="admnote">נמצאות במשחק, ולדעתם לא צריכות. בלי הלוח של היום.</p>
+          {list(odd, "odd", r => (r.main ? "לוח" : "בונוס"))}</div>
+      </div>
+    </Section>
   );
 }
 

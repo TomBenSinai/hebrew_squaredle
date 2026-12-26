@@ -2,12 +2,15 @@
 verified email is config.ADMIN_EMAIL. Anyone else gets a plain 404.
 
   GET /api/admin/stats?days=30&mini=0   today, the daily trend, who comes back, the accounts,
-                                        and the words that stand out over those days
+                                        the words that stand out over those days, and the
+                                        words players reported in them
+  POST /api/admin/thank {word, kind}    thanks the accounts known to have reported a word: a card
+                                        in the game and an award on the leaderboard
   GET /api/admin/day/{date}             one board: every word and how many found it, the usual
                                         first word, how far players get, who finished first
 
-Mostly it counts what the game saves anyway; `misses` (wrong guesses) and `places`
-(where players are) are kept for it, as bare counts with no player. `on_day` says
+Mostly it counts what the game saves anyway; `misses` (wrong guesses), `reports` (words
+players say are missing or odd) and `places` (where players are) are kept for it, as bare counts with no player. `on_day` says
 who played a board on its own day; `progress` adds archive play and the words.
 A guest is a browser, not a person: one player on two devices is two guests, and
 someone who played as a guest and then logged in to an account they already had
@@ -24,7 +27,11 @@ from collections import Counter, defaultdict
 from contextlib import closing
 from datetime import date as Date, datetime, timedelta
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, Field
+from wordgame import normalize
 
 from . import config
 from .boards import MINI, BoardNotFound, Day, get_day, is_mini, mini_dates, playable_dates, with_final
@@ -43,6 +50,7 @@ router = APIRouter(prefix="/api/admin")
 # a word's find rate over a range means little before this many players had it on their board
 MIN_SEEN = 10
 TOP_WORDS = 15
+TOP_REPORTS = 40
 
 
 def _read(sql: str, args=()) -> list[sqlite3.Row]:
@@ -94,6 +102,43 @@ def _misses(ids: list[str], limit: int) -> list[dict]:
             boards[r["word"]] += 1
     top = sorted(n, key=lambda w: (-n[w], w))[:limit]
     return [{"w": with_final(w), "tries": n[w], "boards": boards[w]} for w in top]
+
+
+def _reports(since: str, mini: bool, today: str) -> dict:
+    """The words reported since `since`, on a board of any age, most reported first.
+    A board remade since may have settled one: a missing word it now has, or an odd
+    one it no longer has, is left out. So are the odd words of today's board: whoever
+    reads this may still be playing it."""
+    n, boards, main = defaultdict(Counter), defaultdict(Counter), set()
+    notes: dict[tuple[str, str], list[str]] = defaultdict(list)     # (kind, word) -> newest first
+    written = defaultdict(list)
+    for r in _read("SELECT date, word, kind, note FROM report_notes ORDER BY rowid DESC"):
+        written[r["date"], r["kind"], r["word"]].append(r["note"])
+    by: dict[tuple[str, str], list[dict]] = defaultdict(list)       # who asked to be thanked
+    for r in _read("SELECT r.word, r.kind, r.thanked, u.name, u.nickname, u.email FROM reporters r "
+                   "JOIN users u ON r.player_id = 'user:' || u.id ORDER BY r.rowid"):
+        by[r["kind"], r["word"]].append({"name": r["nickname"] or r["name"] or None, "email": r["email"],
+                                         "thanked": bool(r["thanked"])})
+    for r in _read("SELECT date, word, kind, n FROM reports WHERE last_on >= ?", (since,)):
+        if is_mini(r["date"]) != mini:
+            continue
+        try:
+            d = get_day(r["date"])
+        except BoardNotFound:
+            continue
+        kind, word = r["kind"], r["word"]
+        hit = d.index.get(word)
+        if (hit is None) != (kind == "missing") or (kind == "odd" and d.board.date == today):
+            continue
+        n[kind][word] += r["n"]
+        boards[kind][word] += 1
+        notes[kind, word] += written[r["date"], kind, word]
+        if hit and hit[0] == "main":
+            main.add(word)
+    return {kind: [{"w": with_final(w), "tries": n[kind][w], "boards": boards[kind][w], "main": w in main,
+                    "notes": notes[kind, w], "by": by[kind, w]}
+                   for w in sorted(n[kind], key=lambda w: (-n[kind][w], w))[:TOP_REPORTS]]
+            for kind in ("missing", "odd")}
 
 
 def _places(ids: list[str]) -> list[dict]:
@@ -211,8 +256,19 @@ def stats(days: int = Query(30, ge=7, le=90), mini: bool = False, _: dict = Depe
         # today's board stays out: whoever reads this may still be playing it
         "words": _standout_words([d for d in boards if d.board.date < today], finds),
         "misses": _misses(ids, 30),
+        "reports": _reports(_plus(today, 1 - days), mini, today),
         "places": _places(ids),
     }
+
+
+class ThankIn(BaseModel):
+    word: str = Field(max_length=64)
+    kind: Literal["missing", "odd"]
+
+
+@router.post("/thank")
+def thank(body: ThankIn, _: dict = Depends(require_admin)):
+    return {"thanked": repo().thank(normalize(body.word), body.kind)}
 
 
 @router.get("/day/{date}")

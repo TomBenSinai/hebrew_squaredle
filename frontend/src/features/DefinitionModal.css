@@ -8,3 +8,8 @@
 .defmore { margin: 0; padding-inline-start: 1.4em; color: var(--ink); font-size: 1rem; display: grid; gap: 4px; }
 .defnote { margin: 2px 0 0; color: var(--muted); font-size: .78rem; }
 .defactions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.defreport { margin: 4px 0 0; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: .95rem; }
+.defreport button {
+  border: 0; background: none; padding: 6px 4px; cursor: pointer;
+  font: inherit; font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 3px;
+}

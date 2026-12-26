@@ -8,8 +8,9 @@ anonymous rows onto the user (`move`).
 for the leaderboard: play from the archive on later days never reaches it, so
 it can't lift a day's ranking or fill in a streak.
 
-`misses` and `places` are plain counts for the admin panel (admin.py): no player
-is written beside a wrong guess or a place, so neither can be traced to one.
+`misses`, `reports` and `places` are plain counts for the admin panel (admin.py): no
+player is written beside a wrong guess, a report or a place, so none can be traced to one.
+`reporters` is apart from them: accounts that chose to be thanked for a report.
 """
 
 from __future__ import annotations
@@ -53,6 +54,29 @@ CREATE TABLE IF NOT EXISTS misses (          -- swiped words that aren't on the 
     n          INTEGER NOT NULL,
     PRIMARY KEY (date, word)
 );
+CREATE TABLE IF NOT EXISTS reports (         -- words players reported
+    date       TEXT NOT NULL,                -- the board's id
+    word       TEXT NOT NULL,                -- normalized
+    kind       TEXT NOT NULL,                -- 'missing' from the board's lists, or 'odd': on them and shouldn't be
+    n          INTEGER NOT NULL,
+    last_on    TEXT NOT NULL,                -- the day of the latest report (the board can be far older)
+    PRIMARY KEY (date, word, kind)
+);
+CREATE TABLE IF NOT EXISTS report_notes (    -- why, in the reporters' own words (optional)
+    date       TEXT NOT NULL,
+    word       TEXT NOT NULL,
+    kind       TEXT NOT NULL,
+    note       TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS report_notes_word ON report_notes(date, word, kind);
+CREATE TABLE IF NOT EXISTS reporters (       -- accounts that asked to be known for a report, to be thanked
+    player_id  TEXT NOT NULL,                -- user:<id>
+    word       TEXT NOT NULL,                -- normalized
+    kind       TEXT NOT NULL,
+    thanked    INTEGER NOT NULL DEFAULT 0,   -- the admin said thanks: earns the "words" award
+    seen       INTEGER NOT NULL DEFAULT 0,   -- and the player saw it
+    PRIMARY KEY (player_id, word, kind)
+);
 CREATE TABLE IF NOT EXISTS places (          -- how many started a board on its day, by where (geo.py)
     date       TEXT NOT NULL,
     place      TEXT NOT NULL,                -- '' = unknown
@@ -63,6 +87,10 @@ CREATE TABLE IF NOT EXISTS places (          -- how many started a board on its 
 
 # a board keeps at most this many different wrong guesses, so no one can fill the disk with them
 MAX_MISSES = 5000
+# and this many different reported words
+MAX_REPORTS = 1000
+# and this many explanations for each of them
+MAX_NOTES = 30
 
 # found only grows, so a newer save never lowers a count; the first finish stays
 _ON_DAY_UPSERT = """
@@ -139,6 +167,7 @@ class ProgressRepo:
             db.execute("DELETE FROM progress WHERE player_id = ?", (player,))
             db.execute("DELETE FROM on_day WHERE player_id = ?", (player,))
             db.execute("DELETE FROM gifts WHERE player_id = ?", (player,))
+            db.execute("DELETE FROM reporters WHERE player_id = ?", (player,))
 
     def found_on(self, players: list[str], dates: list[str]) -> dict[str, dict[str, list[dict]]]:
         """player -> date -> found, for the rows of `players` on `dates`."""
@@ -170,6 +199,34 @@ class ProgressRepo:
             return db.execute("SELECT word FROM gifts WHERE player_id = ? AND date = ?",
                               (player, date)).fetchone()["word"]
 
+    # --- thanks for reported words ----------------------------------------------
+
+    def add_reporter(self, player: str, word: str, kind: str) -> None:
+        with self._tx() as db:
+            db.execute("INSERT OR IGNORE INTO reporters (player_id, word, kind) VALUES (?, ?, ?)", (player, word, kind))
+
+    def thank(self, word: str, kind: str) -> int:
+        """Thank everyone known to have reported `word`; how many that was."""
+        with self._tx() as db:
+            return db.execute("UPDATE reporters SET thanked = 1 WHERE word = ? AND kind = ? AND NOT thanked",
+                              (word, kind)).rowcount
+
+    def thanks(self, player: str) -> list[str]:
+        """The words `player` was thanked for and hasn't been told yet, normalized."""
+        with self._tx() as db:
+            return [r["word"] for r in db.execute("SELECT DISTINCT word FROM reporters WHERE player_id = ? "
+                                                  "AND thanked AND NOT seen ORDER BY word", (player,))]
+
+    def thanks_seen(self, player: str, words: list[str]) -> None:
+        with self._tx() as db:
+            db.executemany("UPDATE reporters SET seen = 1 WHERE player_id = ? AND word = ? AND thanked",
+                           [(player, w) for w in words])
+
+    def thanked(self) -> set[str]:
+        """Everyone who was ever thanked."""
+        with self._tx() as db:
+            return {r["player_id"] for r in db.execute("SELECT DISTINCT player_id FROM reporters WHERE thanked")}
+
     # --- counts with no player in them ------------------------------------------
 
     def add_misses(self, date: str, words: set[str]) -> None:
@@ -180,6 +237,18 @@ class ProgressRepo:
                 if not known and room > 0:
                     db.execute("INSERT INTO misses VALUES (?, ?, 1)", (date, w))
                     room -= 1
+
+    def add_report(self, date: str, word: str, kind: str, today: str, note: str = "") -> None:
+        with self._tx() as db:
+            known = db.execute("UPDATE reports SET n = n + 1, last_on = ? WHERE date = ? AND word = ? AND kind = ?",
+                               (today, date, word, kind)).rowcount
+            if not known and db.execute("SELECT COUNT(*) FROM reports WHERE date = ?",
+                                        (date,)).fetchone()[0] < MAX_REPORTS:
+                db.execute("INSERT INTO reports VALUES (?, ?, ?, 1, ?)", (date, word, kind, today))
+                known = 1
+            if note and known and db.execute("SELECT COUNT(*) FROM report_notes WHERE date = ? AND word = ? AND kind = ?",
+                                             (date, word, kind)).fetchone()[0] < MAX_NOTES:
+                db.execute("INSERT INTO report_notes VALUES (?, ?, ?, ?)", (date, word, kind, note))
 
     def add_place(self, date: str, place: str) -> None:
         with self._tx() as db:

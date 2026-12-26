@@ -75,6 +75,16 @@ export function ExternalLinkIcon() {
   );
 }
 
+/** A flag: report the word. */
+export function FlagIcon() {
+  return (
+    <svg className="flag-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <path d="M6 21V4M6 4.5h12l-2.8 4.25L18 13H6" fill="none" stroke="currentColor" strokeWidth="1.9"
+        strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 /** A 3x3 board with a tile missing: marks the day's board shape, so it doesn't read as the theme. */
 export function ShapeIcon() {
   return (

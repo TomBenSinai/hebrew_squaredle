@@ -4,6 +4,7 @@ import { Loader } from "./components";
 import type { DaysResponse, User } from "./api/types";
 import { AccountModal } from "./features/AccountModal";
 import { ArchiveModal } from "./features/ArchiveModal";
+import { AwardModal } from "./features/Award";
 import { Board, boardVars } from "./features/Board";
 import { DefinitionModal } from "./features/DefinitionModal";
 import { FinishModal } from "./features/FinishModal";
@@ -28,10 +29,12 @@ import { boardDate, isMini } from "./lib/mini";
 import { HINTS, letterFraction, openHints, rankFor } from "./lib/scoring";
 import { hasSeen, markSeen } from "./lib/seen";
 import { shareText } from "./lib/share";
+import { ReportModal } from "./features/ReportModal";
 import { ShareModal } from "./features/ShareModal";
 import { shortDate, weekday } from "./lib/dates";
 import { bootAuth, type AuthState } from "./state/auth";
 import { progressStore } from "./state/progressStore";
+import type { ReportTarget } from "./state/reports";
 import { useGame, type Game } from "./state/useGame";
 import "./App.css";
 
@@ -89,7 +92,7 @@ export default function App() {
   // a first-time player learns on a practice board before the game opens
   const [learned, setLearned] = useState(() => hasSeen("tutorial"));
   // a player who starts after login came out isn't told it's new
-  const finishTutorial = () => { markSeen("tutorial"); markSeen("login-news"); markSeen("mini-news"); setLearned(true); };
+  const finishTutorial = () => { markSeen("tutorial"); markSeen("login-news"); markSeen("mini-news"); markSeen("report"); setLearned(true); };
 
   if (!learned) return <div className="app"><Tutorial onDone={finishTutorial} /></div>;
   if (loadError || error) return <div className="app"><p className="status">לא הצלחנו לטעון את המשחק. נסו לרענן.</p></div>;
@@ -121,7 +124,11 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [leadersOpen, setLeadersOpen] = useState(false);
   const [defWord, setDefWord] = useState<string | null>(null);
+  const [reporting, setReporting] = useState<ReportTarget | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  // words they reported that we thank them for: a card, once
+  const [thanks, setThanks] = useState(auth.info.user?.thanks ?? []);
+  const closeThanks = () => { api.auth.thanksSeen(thanks).catch(() => {}); setThanks([]); };
   // back from a login (or a failed one), the account card says how it went
   const [notice, setNotice] = useState(auth.notice);
   const [accountOpen, setAccountOpen] = useState(auth.notice !== null);
@@ -235,6 +242,8 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
   useEffect(() => {
     queue(HINTS.filter(h => hintsOpen.has(h.id)).map(h => ({ kind: "hint", hint: h.id })));
   }, [hintsOpen, board.date, queue]);
+  // reporting words is new: a card about it, once
+  useEffect(() => queue([{ kind: "report" }]), [board.date, queue]);
   const { fresh } = game;
   useEffect(() => {
     const f = fresh ? found.find(x => x.w === fresh) : undefined;
@@ -252,6 +261,7 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
   const gift = useMemo((): GiftOffer | undefined => (board.gift
     ? { word: found.find(f => f.gift)?.w ?? null, claim: slot => claimGift(slot).then(() => setWordsOpen(false)) }
     : undefined), [board.gift, found, claimGift]);
+  const thanksShown = thanks.length > 0 && !accountOpen && !finishOpen && !miniCardOpen;
   const dreidel = board.skin?.name === "hanukkah";
 
   const pickDay = (d: string) => { setArchiveOpen(false); if (d !== board.date) setDate(d); };
@@ -279,7 +289,10 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
 
         <div className="boardwrap" style={boardVars(layout)}>
           <Readout current={swiping || game.pending || ""} waiting={!swiping && !!game.pending}
-            toast={game.toast} onWord={setDefWord} />
+            toast={game.toast} onWord={setDefWord} onReport={() => {
+              const r = game.toast?.report;
+              if (r) setReporting({ kind: "missing", date: board.date, ...r });
+            }} />
           <Board layout={layout} path={path} live={game.live} hints={game.hints} flash={game.flash} spin={phase} won={won}
             tileRefs={tileRefs} handlers={handlers} />
         </div>
@@ -309,7 +322,11 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
       <ArchiveModal open={archiveOpen} onClose={() => setArchiveOpen(false)} days={days.days}
         today={days.today} current={board.date}
         progress={archiveOpen ? progressStore.all() : {}} onPick={pickDay} />
-      <DefinitionModal word={defWord} onClose={() => setDefWord(null)} onShow={showOnBoard} />
+      <DefinitionModal word={defWord} onClose={() => setDefWord(null)} onShow={showOnBoard}
+        onReport={w => setReporting({ kind: "odd", date: board.date, word: w })} />
+      <ReportModal target={reporting} onClose={() => setReporting(null)}
+        loggedIn={loginOn ? user !== null : undefined} />
+      <AwardModal shown={thanksShown ? { award: "words", thanks } : null} onClose={closeThanks} />
       <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
       <MiniModal open={miniCardOpen} onClose={() => setMiniCardOpen(false)} loggedIn={user !== null}
         onPlay={() => { setMiniCardOpen(false); setMode("mini"); }}
@@ -325,7 +342,7 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
       <AccountModal open={accountOpen} onClose={() => setAccountOpen(false)} auth={auth.info} notice={notice}
         savedDays={accountOpen ? savedDays() : 0}
         onUser={updateUser} />
-      <IntroModal intro={helpOpen || accountOpen || leadersOpen || finishOpen || miniCardOpen ? null : intros[0] ?? null} onClose={closeIntro} />
+      <IntroModal intro={helpOpen || accountOpen || leadersOpen || finishOpen || miniCardOpen || thanksShown ? null : intros[0] ?? null} onClose={closeIntro} />
     </div>
   );
 }

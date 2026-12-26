@@ -4,7 +4,7 @@ import type { DayRow, DoneRow, Leaderboard, MyPlace, Ranked, StreakRow, User } f
 import { Button, GridIcon, Loader, Modal, SheetBody } from "../components";
 import { playerId, progressStore } from "../state/progressStore";
 import { Avatar } from "./Avatar";
-import { Hanukkiah } from "./Hanukkiah";
+import { AwardBadges, AwardModal, type ShownAward } from "./Award";
 import "./LeaderboardModal.css";
 
 interface Props {
@@ -53,9 +53,10 @@ export function LeaderboardModal({ open, onClose, date, mini, startMini, user, o
     return () => ctl.abort();
   }, [open, board, user?.nickname, user?.nicknameReal, user?.showPicture]);
 
+  const [award, setAward] = useState<ShownAward | null>(null);
   const part = data?.[tab === "done" && doneBy === "streak" ? "doneStreaks" : tab];
   const hasRows = !!part && (part.top.length > 0 || !!part.me);
-  return (
+  return <>
     <Modal open={open} onClose={onClose} title="טבלת המובילים" sheetClassName="leadcard">
       <SheetBody className="leadbody">
         {mini && (
@@ -98,7 +99,7 @@ export function LeaderboardModal({ open, onClose, date, mini, startMini, user, o
           ? <ol className={"leadlist" + (tab === "done" ? " done" : "")} role="tabpanel">
               {withMe(part.top, part.me, user).map((r, k) => r === GAP
                 ? <li key="gap" className="leadgap" aria-hidden="true">⋯</li>
-                : <Row key={k} row={r} index={k}>{tab === "day"
+                : <Row key={k} row={r} index={k} onAward={setAward}>{tab === "day"
                     ? <DayScore row={r as Ranked & DayRow} total={data.day.mainTotal} />
                     : tab === "done"
                     ? <DoneScore row={r as Ranked & DoneRow} by={doneBy} />
@@ -114,7 +115,8 @@ export function LeaderboardModal({ open, onClose, date, mini, startMini, user, o
         {data && !user?.nickname && <JoinHint user={user} onAccount={onAccount} />}
       </SheetBody>
     </Modal>
-  );
+    <AwardModal shown={award} onClose={() => setAward(null)} />
+  </>;
 }
 
 function TabButton({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
@@ -153,7 +155,8 @@ function withMe(top: Ranked[], me: MyPlace | null, user: User | null): (ListRow 
   return [...top.slice(0, at), row, ...top.slice(at)];
 }
 
-function Row({ row, index, children }: { row: ListRow; index: number; children: ReactNode }) {
+function Row({ row, index, onAward, children }:
+  { row: ListRow; index: number; onAward: (a: ShownAward) => void; children: ReactNode }) {
   return (
     <li className={"leadrow" + (row.me ? " me" : "") + (row.ghost ? " ghost" : "") + (row.rank <= 3 ? ` p${row.rank}` : "")}
       style={{ "--i": Math.min(index, 16) } as CSSProperties}>
@@ -163,9 +166,7 @@ function Row({ row, index, children }: { row: ListRow; index: number; children: 
           ? <><span className="avatar sm empty" aria-hidden="true" />
               <span className="leadname">אתם <span className="leadtag">כאן הייתם</span></span></>
           : <><Avatar name={row.name} picture={row.picture} /><bdi className="leadname">{row.name}</bdi>
-              {row.badges?.includes("hanukkah") && (
-                <Hanukkiah lit={8} className="leadbadge" label="שמונה נרות: השלים/ה את כל לוחות החנוכה" />
-              )}</>}
+              <AwardBadges badges={row.badges} name={row.name} onOpen={onAward} /></>}
       </span>
       <span className="leadscore">{children}</span>
     </li>

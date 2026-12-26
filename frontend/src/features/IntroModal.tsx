@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from "react";
-import { Button, Modal, SheetBody } from "../components";
+import { Button, FlagIcon, Modal, SheetBody } from "../components";
 import type { HintId } from "../lib/scoring";
 import "./IntroModal.css";
 
@@ -7,7 +7,9 @@ import "./IntroModal.css";
 export type Intro =
   | { kind: "hint"; hint: HintId }
   | { kind: "bonus"; word: string }
-  | { kind: "theme"; word: string; theme: string | null };
+  | { kind: "theme"; word: string; theme: string | null }
+  /** news: words can be reported */
+  | { kind: "report" };
 
 /** The name it is remembered by (lib/seen). */
 export const introName = (i: Intro) => (i.kind === "hint" ? `hint:${i.hint}` : i.kind);
@@ -66,7 +68,7 @@ const HINT_CARDS: Record<HintId, { head: string; body: ReactNode }> = {
   },
 };
 
-function content(i: Intro): { title: string; head: string; className: string; body: ReactNode } {
+function content(i: Intro): { title: ReactNode; head: string; className: string; body: ReactNode } {
   switch (i.kind) {
     case "hint":
       return { title: "נפתח רמז חדש", className: `hint-${i.hint}`, ...HINT_CARDS[i.hint] };
@@ -78,6 +80,20 @@ function content(i: Intro): { title: string; head: string; className: string; bo
             <p>מילות בונוס הן צורות פחות נפוצות של מילים: סמיכות, הטיות וסלנג. למשל <b>גינה</b> היא מילה מרכזית, ו-<b className="bonusword">גינת</b> (כמו בגינת הילדים) היא מילת בונוס.</p>
             <p>הן נספרות בנפרד, ליד מספר המילים (<bdi dir="ltr">+1</bdi>), ולא צריך אותן כדי לסיים את הלוח.</p>
             <p>גם אותיות שהאפירו יכולות להיות חלק ממילת בונוס.</p>
+          </>
+        ),
+      };
+    case "report":
+      return {
+        title: <span className="intronew">חדש!</span>, head: "דיווח על מילים", className: "",
+        body: (
+          <>
+            <p>עכשיו אפשר לעזור לנו לשפר את המילים במשחק.</p>
+            <ul className="reportdemo">
+              <li><b>חסרה מילה?</b> כשמילה שניסיתם לא ברשימה, לחצו על הדגל <span className="introflag"><FlagIcon /></span> שלידה.</li>
+              <li><b>מצאתם מילה מוזרה?</b> לחצו עליה, ואז על "דווחו לנו" בכרטיס ההגדרה.</li>
+            </ul>
+            <p>אפשר גם לכתוב לנו למה. שחקנים מחוברים שההצעה שלהם עוזרת לנו מקבלים פרס בטבלת המובילים.</p>
           </>
         ),
       };
@@ -94,7 +110,7 @@ function content(i: Intro): { title: string; head: string; className: string; bo
   }
 }
 
-/** Explains a hint, a bonus word or a theme word, the first time the player gets one. */
+/** Explains a hint, a bonus word or a theme word, the first time the player gets one, and what's new. */
 export function IntroModal({ intro, onClose }: { intro: Intro | null; onClose: () => void }) {
   // keep the last card's text while the modal animates shut
   const last = useRef<Intro | null>(null);

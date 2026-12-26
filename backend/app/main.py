@@ -15,6 +15,10 @@
                                         a reveal slot they chose, or a random one; asked again,
                                         the same word
   POST /api/boards/{date}/misses        {paths} -> counts wrong guesses, with no player (admin.py shows them)
+  POST /api/boards/{date}/reports       {path} a word that's missing, or {word} one that shouldn't be
+                                        there, with an optional {note} saying why -> counts it,
+                                        with no player (admin.py shows them); {thank}: a logged-in
+                                        player is kept beside it, to be thanked
   GET  /api/progress                    this player's progress on every day
   GET  /api/progress/{date}
   PUT  /api/progress/{date}             {found, rot}; merged with what's stored, words re-checked
@@ -44,7 +48,7 @@ from wordgame import normalize
 
 from . import admin, auth, config, geo, leaderboard, milog
 from .boards import Day, all_dates, load_day, mini_today, playable_dates
-from .deps import current_player, day, repo
+from .deps import current_player, current_user, day, player_key, repo
 
 app = FastAPI(title="Ribuon API")
 if config.CORS_ORIGINS:
@@ -74,6 +78,15 @@ class CheckIn(BaseModel):
 
 class MissesIn(BaseModel):
     paths: list[Annotated[list[int], Field(max_length=64)]] = Field(max_length=40)
+
+
+class ReportIn(BaseModel):
+    """One of the two: the swipe that spelled a missing word, or a word of the board that's odd."""
+    path: list[int] | None = Field(default=None, max_length=64)
+    word: str | None = Field(default=None, max_length=64)
+    note: str = Field(default="", max_length=200)
+    # keep who I am with it, to thank me (logged-in players only)
+    thank: bool = False
 
 
 class FoundIn(BaseModel):
@@ -137,6 +150,31 @@ def misses(body: MissesIn, request: Request, d: Day = Depends(day)):
         words = {w for p in body.paths if (w := d.missed(p))}
         if words:
             repo().add_misses(d.date, words)
+    return {"ok": True}
+
+
+report_limit = auth.RateLimit(120, 3600)
+
+
+@app.post("/api/boards/{date}/reports")
+def reports(body: ReportIn, request: Request, d: Day = Depends(day), user: dict | None = Depends(current_user)):
+    """A player says a word is missing, or doesn't belong. As with `misses`, who
+    sent it isn't kept, unless they're logged in and asked to be thanked; the client sends each word once. Only what can be true is
+    counted: a missing word is one this board spells and doesn't have, an odd one is on it."""
+    if (body.path is None) == (body.word is None):
+        raise HTTPException(422, "path_or_word")
+    if body.path is not None:
+        kind, word = "missing", d.missed(body.path)
+    else:
+        key = normalize(body.word)
+        kind, word = "odd", key if key in d.index else None
+    if not word:
+        raise HTTPException(422, "bad_word")
+    if not report_limit.hit(request.client.host if request.client else "?"):
+        raise HTTPException(429, "too_many")
+    repo().add_report(d.date, word, kind, config.today(), " ".join(body.note.split()))
+    if body.thank and user:
+        repo().add_reporter(player_key(user), word, kind)
     return {"ok": True}
 
 

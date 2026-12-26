@@ -2,18 +2,21 @@ import { useEffect, useState } from "react";
 import { Button, ExternalLinkIcon, LinkButton, Loader, Modal } from "../components";
 import { api } from "../api/client";
 import type { Definition } from "../api/types";
+import { hasReported } from "../state/reports";
 import "./DefinitionModal.css";
 
 interface Props {
   word: string | null;
   onClose: () => void;
   onShow: (word: string) => void;
+  /** the player wants to say the word doesn't belong in the game */
+  onReport?: (word: string) => void;
 }
 
 const milogUrl = (w: string) => "https://milog.co.il/" + encodeURIComponent(w);
 
 /** A found word's meaning from Milog (through the backend), and a link to the full entry. */
-export function DefinitionModal({ word, onClose, onShow }: Props) {
+export function DefinitionModal({ word, onClose, onShow, onReport }: Props) {
   // keep the last word while the card animates closed
   const [shown, setShown] = useState<string | null>(word);
   const [def, setDef] = useState<Definition | null | "loading">("loading");
@@ -29,6 +32,7 @@ export function DefinitionModal({ word, onClose, onShow }: Props) {
   const w = shown ?? "";
   const entry = def && def !== "loading" ? def.entries[0] : undefined;
   const sense = entry?.senses[0];
+  const reported = hasReported("odd", w);
 
   return (
     <Modal open={!!word} onClose={onClose} title={w} sheetClassName="defcard" layer={30}>
@@ -54,6 +58,14 @@ export function DefinitionModal({ word, onClose, onShow }: Props) {
           <LinkButton variant="primary" external href={milogUrl(w)}>למילוג<ExternalLinkIcon /></LinkButton>
           <Button onClick={() => onShow(w)}>הצגה על הלוח</Button>
         </div>
+        {onReport && (
+          <p className="defreport">
+            {reported ? "תודה על הדיווח, נבדוק את המילה." : <>
+              מילה מוזרה שלא צריכה להיות במשחק?{" "}
+              <button type="button" onClick={() => onReport(w)}>דווחו לנו</button>
+            </>}
+          </p>
+        )}
       </div>
     </Modal>
   );

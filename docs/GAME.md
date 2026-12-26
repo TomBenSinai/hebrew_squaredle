@@ -23,7 +23,7 @@ board on the same day (Israel time).
 |---|---|
 | Header | Name, date, board number, the day's shape (on special shapes) and theme chip; buttons for the account, ? and light/dark (and חזרה להיום on an archive day) |
 | Big counter | Main words found / total. The bar under it fills right to left, weighted by letters, so long words move it more |
-| Readout | The word being swiped, then the result: main, bonus, ★ theme, already found, not a word. Tap the result to see the definition |
+| Readout | The word being swiped, then the result: main, bonus, ★ theme, already found, not a word. Tap the result to see the definition; under a word that's not in the list, a flag opens the report card: it's missing, and (optionally) what it means |
 | Board | Swipe only (no tapping letters one by one). Letters that no remaining main word uses turn grey |
 | Under the board | סיבוב on one side; ארכיון and 🏆 at the other end, near the thumb on a phone |
 | סיבוב | Rotates the board 90° (same board, new view; helps you see words) |
@@ -34,7 +34,7 @@ board on the same day (Israel time).
 | Tutorial | A first visit starts on this page instead of the game, in four steps on a practice board with gaps holding only שלום and מוצר: swipe שלום (and see מ turn into ם at the end); find מוצר after ש and ל grey out; open the word list from the counter and tap a word for its definition; then meet the rotate, archive and ? buttons (? holds all the rules) and go into the game. A small דילוג in the header skips it. Remembered as `ribuon:seen:tutorial` (older players' `ribuon:help-seen` counts too) |
 | ? | The rules, in the app's own words, from the header any time |
 | First-time cards | One card at a time, the first time a player meets each: a hint opening, a bonus word (what bonus words are, with גינה / גינת), a ★ theme word (what theme words are and where they show in the list). Remembered as `ribuon:seen:<name>` (`hint:<id>`, `bonus`, `theme`), falling back to `sessionStorage` and memory where `localStorage` can't be written |
-| Definition card | Tap any found word: a short definition (scraped from Milog by the backend), a link to the full Milog entry, and "show on board" |
+| Definition card | Tap any found word: a short definition (scraped from Milog by the backend), a link to the full Milog entry, and "show on board". A link under them opens the report card: the word doesn't belong in the game, and (optionally) why |
 
 Progress is saved per day in the browser (`localStorage`, key `otiot:<date>`), so a
 refresh or a later visit continues where you stopped. It is also sent to the server,

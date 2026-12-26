@@ -11,6 +11,7 @@ them to every device.
   PUT    /api/auth/nickname             {nickname: str | null, real?: bool} -> on (or off) the leaderboard
   PUT    /api/auth/picture              {show: bool} -> the Google photo on the leaderboard, or not
   POST   /api/auth/logout
+  POST /api/auth/thanks/seen            {words}: the thanks in /me's user.thanks were shown
   DELETE /api/auth/me                   deletes the account and its progress
 
 The session is an opaque token in an HttpOnly, SameSite=Lax cookie; the server
@@ -32,10 +33,11 @@ from collections import deque
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
+from wordgame import normalize
 
 from . import config, google, mailer
 from .accounts import EMAIL_TOKEN_TTL, SESSION_DAYS, NicknameTaken
-from .boards import BoardNotFound, get_day
+from .boards import BoardNotFound, get_day, with_final
 from .deps import SESSION_COOKIE, accounts, anon_player, current_user, is_admin, player_key, repo, require_user
 
 log = logging.getLogger("ribuon.auth")
@@ -109,7 +111,10 @@ def me(response: Response, user: dict | None = Depends(current_user),
     response.headers["Cache-Control"] = "no-store"
     if ribuon_session and user is None:         # expired, or the account was deleted elsewhere
         _clear_session(response)
-    return {"providers": {"google": google.enabled(), "email": config.EMAIL_LOGIN}, "user": _public(user),
+    thanks = [with_final(w) for w in repo().thanks(player_key(user))] if user else []
+    return {"providers": {"google": google.enabled(), "email": config.EMAIL_LOGIN},
+            # `thanks`: words they reported that the admin thanked them for, until shown
+            "user": user and {**_public(user), **({"thanks": thanks} if thanks else {})},
             # this session made the account, so this device's progress goes into it
             "newAccount": bool(user and user["made_here"])}
 
@@ -271,6 +276,16 @@ def logout(response: Response, ribuon_session: str | None = Cookie(default=None)
     if ribuon_session:
         accounts().delete_session(ribuon_session)
     _clear_session(response)
+    return {"ok": True}
+
+
+class SeenIn(BaseModel):
+    words: list[str] = Field(max_length=500)
+
+
+@router.post("/thanks/seen")
+def thanks_seen(body: SeenIn, user: dict = Depends(require_user)):
+    repo().thanks_seen(player_key(user), [normalize(w) for w in body.words])
     return {"ok": True}
 
 

@@ -19,6 +19,8 @@ export interface Toast {
   word?: string;
   /** a second line: the find opened a new hint */
   note?: { hint: HintId; text: string };
+  /** a word that's not in the list: the player can say it's missing (path: on the stored board) */
+  report?: { word: string; path: number[] };
 }
 
 /** The messages a swipe can get, shared with the tutorial so it teaches the real thing. */
@@ -250,8 +252,9 @@ export function useGame(date: string | null): { game: Game | null; error: string
     const settle = (r: Hit | null) => {
       if (dateRef.current !== date) return;
       if (!r) {
-        addMiss(date, key, path.map(i => layout.base[i]));
-        answer(say.notInList(key));
+        const base = path.map(i => layout.base[i]);
+        addMiss(date, key, base);
+        answer({ ...say.notInList(key), report: { word: withFinal(key), path: base } });
         return;
       }
       const { word: w, theme } = r;

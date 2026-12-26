@@ -60,4 +60,17 @@
 .toast .note.hint-uses { color: var(--hint-uses); }
 .toast:has(.note) { align-content: center; gap: 1px; }
 .toast:has(.note) .toastbtn { padding-block: 0; }
+/* after a word that's not in the list. No width, like the "+1", so the message stays
+   centred; as tall as the readout and no more: just below, the board starts */
+.toast .toastline { position: relative; }
+.reportbtn {
+  position: absolute; inset-inline-start: calc(100% + 10px); top: 50%; transform: translateY(-50%);
+  display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
+  border: 1.5px solid var(--line); border-radius: 50%; background: var(--paper); color: var(--ink);
+  box-shadow: var(--shadow); cursor: pointer;
+}
+/* a bigger tap target than the circle */
+.reportbtn::after { content: ""; position: absolute; inset: -4px -6px; }
+.reportbtn:hover { border-color: var(--ink); }
+.reportbtn:active { transform: translateY(-50%) scale(.93); }
 @keyframes notein { from { opacity: 0; transform: translateY(4px); } }

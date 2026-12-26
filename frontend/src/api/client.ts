@@ -36,6 +36,9 @@ export const api = {
   /** wrong guesses, for the admin's count; keepalive: it's also sent as the page goes away */
   misses: (date: string, paths: number[][]) =>
     request<{ ok: true }>(`/boards/${date}/misses`, { method: "POST", body: JSON.stringify({ paths }), keepalive: true }),
+  /** a word that's missing (the swipe that spelled it), or one that shouldn't be there */
+  report: (date: string, what: ({ path: number[] } | { word: string }) & { note: string; thank: boolean }) =>
+    post<{ ok: true }>(`/boards/${date}/reports`, what),
   liveCells: (date: string, found: string[]) =>
     post<CellCounts>(`/boards/${date}/live-cells`, { found }),
   /** the day's free word: the reveal slot picked (n, at), or any one */
@@ -64,6 +67,7 @@ export const api = {
     /** whether their Google photo shows on the leaderboard */
     setShowPicture: (show: boolean) =>
       request<{ showPicture: boolean }>("/auth/picture", { method: "PUT", body: JSON.stringify({ show }) }),
+    thanksSeen: (words: string[]) => post<{ ok: true }>("/auth/thanks/seen", { words }),
     logout: () => post<{ ok: true }>("/auth/logout", {}),
     deleteAccount: () => request<{ ok: true }>("/auth/me", { method: "DELETE", body: "{}" }),
   },
@@ -72,6 +76,8 @@ export const api = {
   admin: {
     stats: (days: number, mini: boolean) =>
       request<AdminStats>(`/admin/stats?days=${days}&mini=${mini}`, { cache: "no-store" }),
+    /** thanks everyone known to have reported the word */
+    thank: (word: string, kind: "missing" | "odd") => post<{ thanked: number }>("/admin/thank", { word, kind }),
     day: (id: string) => request<AdminDay>(`/admin/day/${id}`, { cache: "no-store" }),
   },
 
