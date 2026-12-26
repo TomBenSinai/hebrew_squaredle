@@ -27,6 +27,10 @@ function SwipeDemo() {
   );
 }
 
+function Source({ href, children }: { href: string; children: string }) {
+  return <a href={href} target="_blank" rel="noopener"><bdi>{children}</bdi></a>;
+}
+
 /** All the rules, behind the ? button. New players meet the basics in the Tutorial first. */
 export function HelpModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
@@ -74,7 +78,16 @@ export function HelpModal({ open, onClose }: { open: boolean; onClose: () => voi
           </ul>
         </section>
 
-        <div className="helpactions" style={at(5)}>
+        <section className="helpsec" style={at(5)}>
+          <h3>מאיפה המילים?</h3>
+          <ul>
+            <li><b>המילים</b> מגיעות מ-<Source href="http://hspell.ivrix.org.il/">Hspell</Source>, מילון עברי חופשי של נדב הראל ודן קניגסברג. הוספנו לו ידנית סלנג וכתיבים חדשים, והוצאנו מילים פוגעניות</li>
+            <li><b>מה נפוץ ומה נדיר</b> - לפי <Source href="https://github.com/rspeer/wordfreq">wordfreq</Source>, מאגר שמודד כמה משתמשים בכל מילה. כך נקבע אם מילה היא מרכזית, בונוס או לא במשחק</li>
+            <li><b>ההגדרות</b> מגיעות מ<Source href="https://milog.co.il/">מילוג</Source>. זה מילון אחר, אז יש מילים במשחק שאין להן שם הגדרה</li>
+          </ul>
+        </section>
+
+        <div className="helpactions" style={at(6)}>
           <Button variant="primary" onClick={onClose}>יאללה, מתחילים</Button>
         </div>
       </SheetBody>

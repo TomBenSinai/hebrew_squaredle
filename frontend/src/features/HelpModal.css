@@ -10,6 +10,7 @@
 .helpsec ul { margin: 0; padding-inline-start: 1.15em; display: grid; gap: 7px; }
 .helpsec li { font-size: 1.02rem; line-height: 1.5; }
 .helpsec li b { font-weight: 700; }
+.helpsec li a { color: inherit; font-weight: 600; text-underline-offset: 3px; }
 .helpsec li b.bonusword { color: var(--amber); }
 .helpsec li b.hintsort { color: var(--hint-sort); }
 .helpsec li b.hintreveal { color: var(--hint-reveal); }
