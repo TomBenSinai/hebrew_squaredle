@@ -96,8 +96,11 @@ def _misses(ids: list[str], limit: int) -> list[dict]:
     if not ids:
         return []
     n, boards = Counter(), Counter()
+    # looked up once per board, not per guess: get_day lists the boards folder, and there
+    # are tens of thousands of guesses
+    index = {i: get_day(i).index for i in ids}
     for r in _read(f"SELECT date, word, n FROM misses WHERE date IN ({','.join('?' * len(ids))})", ids):
-        if r["word"] not in get_day(r["date"]).index:
+        if r["word"] not in index[r["date"]]:
             n[r["word"]] += r["n"]
             boards[r["word"]] += 1
     top = sorted(n, key=lambda w: (-n[w], w))[:limit]
