@@ -376,7 +376,7 @@ class TestSchedule(unittest.TestCase):
         import generate_days as gd
         b = daily_board(date(2026, 10, 10), LEX, gd.build_settings(gd.plan_for(date(2026, 10, 10), gd.MINI_SCHEDULE), LEX),
                         gd.MINI_SALT)
-        self.assertLessEqual(len(b.bonus), 20)
+        self.assertLessEqual(len(b.bonus), 30)
         self.assertGreaterEqual(len(b.main), 10)
         self.assertEqual(b.relaxed, [])
 

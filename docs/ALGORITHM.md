@@ -14,7 +14,7 @@ Everything lives in `wordgame.py` (standard library only).
    billion words; 6 = very common, 3 = uncommon).
 4. **Sorting**:
    - MAIN: base forms and infinitives at Zipf ≥ 2.5; plain inflections at ≥ 3.3.
-   - BONUS: bound forms, rarer forms down to 1.5, and slang.
+   - BONUS: bound forms, rarer forms down to 1.0, and slang.
    - BLOCKED: `data/blocklist.txt` words and every form of the lemmas in
      `data/blocked_lemmas.txt`. A blocklist word pulls in its lemma only when that
      lemma is itself blocked, so פרחה (slang) doesn't take פרח (flower) with it.
@@ -48,7 +48,7 @@ Goal: a board meeting the day's **settings**:
 | `all_cells_used` | Every letter is part of some main word |
 | `max_same_letter`, `min_distinct` | Letter variety |
 | `main_zipf` | Only words at least this common count as MAIN (for crowded boards) |
-| `max_bonus_ratio` | At most this many bonus words per main word (default 1.0, 0 = off; ignored with `main_zipf`) |
+| `max_bonus_ratio` | At most this many bonus words per main word (default 1.7, 0 = off; ignored with `main_zipf`) |
 | blocked words | Never allowed on a board |
 | theme `min_words` | At least N theme words |
 

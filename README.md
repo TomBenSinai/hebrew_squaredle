@@ -26,7 +26,7 @@ and [skills/ribuon-boards/SKILL.md](skills/ribuon-boards/SKILL.md) (a Claude ski
 | `themes/*.json` | Themes: title, required words, theme words, minimum theme words, optional shape |
 | `build_wordlists.py` | Rebuilds `data/main.txt` and `data/bonus.txt` (needs `pip install wordfreq`, so run it online) |
 | `test_wordgame.py` | `python -m unittest test_wordgame -v` |
-| `data/main.txt`, `data/bonus.txt` | Built lists: `word<TAB>frequency` (22,083 main / 60,446 bonus) |
+| `data/main.txt`, `data/bonus.txt` | Built lists: `word<TAB>frequency` (22,166 main / 81,036 bonus) |
 | `data/slang.txt` | Hand-written slang, always bonus (kept only if found in real usage) |
 | `data/extra_spellings.txt` | 2017 Academy spellings the dictionary lacks (חוכמה, תיאטרון, אונייה...) |
 | `data/function_words.txt` | Real words the dictionary doesn't tag (עכשיו, אתמול, פתאום...) |
@@ -138,7 +138,7 @@ Each board JSON has the shape (`mask`), the letters in cell order, a readable `g
   - **Main:** dictionary headwords and infinitives (נעול, פגיע, פתיר, לתרום) at Zipf >= 2.5,
     and ordinary inflections (ספרים, מורכבת, למדו) at Zipf >= 3.3.
   - **Bonus:** construct forms (גינת, פגיעת) and possessive suffixes (לועי, ספריו), rarer
-    forms down to Zipf 1.5, and slang.
+    forms down to Zipf 1.0, and slang.
   - **Blocked:** every form of the words in `blocked_lemmas.txt` / `blocklist.txt`
     (matched on Hspell's lemma), written to `data/blocked_forms.txt`.
 - **Final letters.** ך ם ן ף ץ are shown and matched as כ מ נ פ צ. Players get the

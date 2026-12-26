@@ -28,7 +28,7 @@ Rules
           (default 2.5: real words people know, not only the most frequent ones)
           + ordinary inflections (ספרים, מורכבת, למדו) with Zipf >= --inflected-zipf (default 3.3)
   BONUS = bound forms: construct (סמיכות: גינת, פגיעת) and possessive suffixes
-          (כינוי חבור: לועי, ספריו), Zipf >= --bonus-zipf (default 1.5)
+          (כינוי חבור: לועי, ספריו), Zipf >= --bonus-zipf (default 1.0, the rarest wordfreq lists)
           + plain forms that are rarer than MAIN (Zipf --bonus-zipf .. --main-zipf)
           + slang with Zipf >= --slang-zipf (default 1.0; proves it's in real use)
   Only words of --min-len+ letters made of the 27 Hebrew letters are kept.
@@ -70,7 +70,7 @@ def main() -> None:
     p.add_argument("--min-len", type=int, default=4)
     p.add_argument("--main-zipf", type=float, default=2.5)
     p.add_argument("--inflected-zipf", type=float, default=3.3)
-    p.add_argument("--bonus-zipf", type=float, default=1.5)
+    p.add_argument("--bonus-zipf", type=float, default=1.0)
     p.add_argument("--slang-zipf", type=float, default=1.0)
     a = p.parse_args()
 

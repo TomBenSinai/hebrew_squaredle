@@ -377,7 +377,7 @@ class Settings:
                                 # step (fewer long words, wider range) and say so
     main_zipf: float = 0.0      # >0: only words at least this common are MAIN, the
                                 # rest BONUS (for crowded boards; 4.5 ~ everyday words)
-    max_bonus_ratio: float = 1.0  # >0: at most this many BONUS words per MAIN word
+    max_bonus_ratio: float = 1.7  # >0: at most this many BONUS words per MAIN word
                                   # (ignored with main_zipf, which makes BONUS words on purpose)
     max_bonus: int = 0          # >0: at most this many BONUS words, main_zipf or not (with
                                 # main_zipf the rare words it demotes count, so this keeps a
