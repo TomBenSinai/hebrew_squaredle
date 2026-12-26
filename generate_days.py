@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import os
 import statistics
 import time
 from dataclasses import asdict, fields, replace
@@ -49,6 +50,10 @@ HERE = Path(__file__).parent
 MINI_SCHEDULE = {"default": {"shape": "3x3", "main_zipf": 4.0, "min_main": 10, "max_main": 25,
                              "max_bonus": 30}}
 MINI_SALT = "ribuoni"
+SALT = "hebrew-word-grid"
+# The live game's boards are in a repo of their own, private, since each file holds
+# the day's answers: RIBUON_BOARDS_DIR points at a clone of it.
+BOARDS = Path(os.environ.get("RIBUON_BOARDS_DIR") or HERE / "boards")
 WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 _lex: Lexicon | None = None
 
@@ -173,6 +178,20 @@ def _make(job):
     return board.date, plan, info, time.time() - t, ""
 
 
+def secret_salt(boards: Path, mini: bool = False) -> str:
+    """The salt for this boards folder. A board follows from the date and the salt,
+    so with the salts written here anyone could make tomorrow's: a private folder
+    keeps a secret one in salt.txt."""
+    base = MINI_SALT if mini else SALT
+    path = boards / "salt.txt"
+    if not path.exists():
+        return base
+    secret = path.read_text(encoding="utf-8").strip()
+    if len(secret) < 32:
+        raise SystemExit(f"{path} is too short to be a secret (32 characters or more)")
+    return f"{secret}:{base}"
+
+
 # ------------------------------------------------------------------ CLI
 
 def show_shapes() -> None:
@@ -207,7 +226,7 @@ def main() -> None:
                    help="ריבועוני: 3x3 boards into boards/mini/, ignoring schedule.json")
     p.add_argument("--out", help="where the boards go (default boards/daily, or boards/mini with --mini)")
     p.add_argument("--data", default=str(HERE / "data"))
-    p.add_argument("--salt", help="change to get a completely different sequence of boards")
+    p.add_argument("--salt", help="change to get a completely different sequence of boards (default: salt.txt in the boards folder)")
     p.add_argument("--workers", type=int, default=None)
     p.add_argument("--force", action="store_true", help="overwrite existing days")
     p.add_argument("--show", type=date.fromisoformat, help="print a stored board and exit")
@@ -222,8 +241,7 @@ def main() -> None:
         p.error("--no-save only works with --date")
     if a.mini and (a.shape or a.size or a.theme):
         p.error("--mini is always a plain 3x3: no --shape, --size or --theme")
-    out = Path(a.out or HERE / "boards" / ("mini" if a.mini else "daily"))
-    salt = a.salt or (MINI_SALT if a.mini else "hebrew-word-grid")
+    out = Path(a.out or BOARDS / ("mini" if a.mini else "daily"))
 
     if a.shapes:
         show_shapes()
@@ -246,6 +264,10 @@ def main() -> None:
         print(f"\nMAIN ({len(b.main)}): {' '.join(d['main'])}")
         print(f"\nBONUS ({len(b.bonus)}): {' '.join(d['bonus'])}")
         return
+
+    salt = a.salt or secret_salt(BOARDS, a.mini)
+    if "RIBUON_BOARDS_DIR" in os.environ and not a.salt and not (BOARDS / "salt.txt").exists():
+        p.error(f"no salt.txt in {BOARDS}: its boards could be worked out from the public code")
 
     # one-off overrides that apply to every day of this run
     forced: dict = {}

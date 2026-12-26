@@ -20,7 +20,7 @@ and [skills/ribuon-boards/SKILL.md](skills/ribuon-boards/SKILL.md) (a Claude ski
 | File | What it is |
 |---|---|
 | `wordgame.py` | The core: word lists, solver, generator, daily seed, `Game` state and scoring |
-| `generate_days.py` | Pre-generate boards by the schedule to `boards/daily/YYYY-MM-DD.json`, or make one day special |
+| `generate_days.py` | Pre-generate boards by the schedule to `boards/daily/YYYY-MM-DD.json` (the live boards are in a private repo, see docs/BOARDS.md), or make one day special |
 | `schedule.json` | Which shape/theme each day gets: default, per weekday, per date |
 | `shapes.json` | The shape library (X = cell, . = empty) |
 | `themes/*.json` | Themes: title, required words, theme words, minimum theme words, optional shape |
@@ -39,7 +39,7 @@ and [skills/ribuon-boards/SKILL.md](skills/ribuon-boards/SKILL.md) (a Claude ski
 ## Use
 
 ```bash
-python generate_days.py --start 2026-09-01 --days 212 --force   # every day, by the schedule
+python generate_days.py --start 2026-09-01 --days 212 --force   # every day, by the schedule (without the live game's secret salt)
 python generate_days.py --date 2026-09-19 --shape heart         # make one day special (recorded in schedule.json)
 python generate_days.py --date 2027-05-12 --theme independence  # a themed day (uses the theme's shape)
 python generate_days.py --date 2026-09-20 --shape "XXXXX/X...X/XXXXX" --no-save   # try an inline shape
@@ -164,3 +164,7 @@ Each board JSON has the shape (`mask`), the letters in cell order, a readable `g
   value gives fewer main words per board.
 - **Word fixes.** Edit the `data/*.txt` hand lists, then rerun `build_wordlists.py`
   and regenerate future days.
+
+## License
+
+AGPL-3.0 ([LICENSE](LICENSE)); the word data has its own credits, in [CREDITS.md](CREDITS.md).

@@ -87,14 +87,14 @@ Kippur 4×4 uses 4.0 and gets about 70 main words).
 
 ## 5. Daily determinism
 
-The seed is a hash of the date + a salt (+ the shape and theme). The same inputs
+The seed is a hash of the date + a salt (+ the shape). The live game's salt is secret (docs/BOARDS.md). The same inputs
 always give the same board. Boards also depend on the word lists, so they are
 pre-generated and stored as JSON (`boards/daily/`): editing lists never changes a
 day already made.
 
 ## 6. The app
 
-The backend serves the stored boards from `boards/daily/` and picks today's by Israel
+The backend serves the stored boards from `daily/` in the boards folder and picks today's by Israel
 date; future days 404. Swiped paths are checked server-side, so no word list and no
 solver ever reaches the browser. The frontend keeps progress in `localStorage` and
 syncs it to the API.

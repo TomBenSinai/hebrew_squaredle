@@ -5,7 +5,7 @@ The site runs as two containers on one VPS (`docker-compose.prod.yml`):
 | Container | What it does |
 |---|---|
 | `web` | Caddy. Gets and renews the TLS certificate, serves the built React app from `/srv`, and proxies `/api/*` to `api`. |
-| `api` | uvicorn + FastAPI. Reads the repo read-only (`wordgame.py`, `boards/daily/*.json`, `shapes.json`); player progress lives in the `ribuon-db` volume. |
+| `api` | uvicorn + FastAPI. Reads the repo read-only (`wordgame.py`, `shapes.json`) and the boards (`RIBUON_BOARDS_DIR`); player progress lives in the `ribuon-db` volume. |
 
 Everything is one origin, so there is no CORS and no third-party-cookie problem.
 The API port is never published to the internet - only Caddy listens on 80/443.
@@ -92,9 +92,8 @@ Reach the server by its name, not its address: `ssh root@ribuon.com`.
 cd /srv/ribuon && git pull
 ```
 
-- **New boards only** (`boards/daily/*.json`, `boards/mini/*.json`): nothing
-  else to do. The repo is mounted live and the API re-reads both directories
-  per request.
+- **New boards only**: `git pull` in the boards clone (section 6), nothing else
+  to do. It is mounted live and the API re-reads both directories per request.
 - **Backend code or dependencies**:
   `docker compose -f docker-compose.prod.yml up -d --build api`
 - **Frontend**: `docker compose -f docker-compose.prod.yml up -d --build web`
@@ -102,21 +101,27 @@ cd /srv/ribuon && git pull
   the new asset hashes reach everyone on the next load).
 
 Deploy from `main` only, and never `--force` a regeneration of today or a past
-day on the server, of either game: `boards/daily/*.json` and `boards/mini/*.json`
+day on the server, of either game: `daily/*.json` and `mini/*.json`
 are the record players' progress and the leaderboard are checked against.
 
 ## 6. Keeping the schedule ahead
+
+The live boards are in a private repo, `ribuon-boards`, since each file holds the
+day's answers (docs/BOARDS.md). Clone it beside this one on the server and set
+`RIBUON_BOARDS_DIR` to it in `.env`. Without that, `docker-compose.prod.yml` serves the
+old sample boards in `boards/`, and `docker-compose.behind-proxy.yml` won't start.
 
 Boards are generated on a workstation and committed - generation needs the word
 lists in `data/`, and a board must never change after it has been played.
 
 ```bash
+export RIBUON_BOARDS_DIR=/path/to/ribuon-boards
 python generate_days.py --days 90        # skips days that already exist
 python generate_days.py --mini --days 90 # ריבועוני too: always top both up together
-git add boards/daily boards/mini && git commit -m "Boards through <date>" && git push
+git -C "$RIBUON_BOARDS_DIR" add daily mini && git -C "$RIBUON_BOARDS_DIR" commit -m "Boards through <date>" && git -C "$RIBUON_BOARDS_DIR" push
 ```
 
-Then `git pull` on the server. Boards (daily and `--mini`) currently run through **2027-03-31**; top
+Then `git pull` in the server's boards clone. Boards (daily and `--mini`) currently run through **2027-03-31**; top
 them up a couple of months before that. `/api/health` reports both games' board
 counts and the last day each reaches (`lastBoard`, `lastMini`), so a monitor on
 it will warn you before either well runs dry.
@@ -269,10 +274,11 @@ front proxy's network joined from outside.
 Log in with `ssh root@ribuon.com`, then:
 
 ```bash
-git clone git@github.com:TomBenSinai/hebrew_squaredle.git /root/ribuon
-cd /root/ribuon
+git clone git@github.com:TomBenSinai/hebrew_squaredle.git /root/rivuon
+git clone git@github.com:TomBenSinai/ribuon-boards.git /root/ribuon-boards
+cd /root/rivuon
 cp deploy/env.example .env
-# set RIBUON_PROXY_NETWORK to the front proxy's network:
+# set RIBUON_BOARDS_DIR=/root/ribuon-boards, and RIBUON_PROXY_NETWORK to the front proxy's network:
 docker inspect <that-nginx-container> --format '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}'
 
 docker compose -f docker-compose.behind-proxy.yml up -d --build
@@ -292,7 +298,7 @@ conf=/root/mbti-app/frontend/nginx.conf            # whatever that nginx mounts 
 cp "$conf" "$conf.bak-$(date +%F)"
 
 # pass 1: the listen-80 block only (up to the first `listen 443`)
-sed -n '1,/^server {$/p' /root/ribuon/deploy/nginx-ribuon.conf  # ...append that block
+sed -n '1,/^server {$/p' /root/rivuon/deploy/nginx-ribuon.conf  # ...append that block
 docker exec <nginx> nginx -t && docker exec <nginx> nginx -s reload
 
 # the certificate, through the webroot that nginx already serves
@@ -325,7 +331,7 @@ daily one costs nothing.
 
 ```bash
 ssh root@ribuon.com
-cd /root/ribuon && git pull --ff-only
+cd /root/rivuon && git pull --ff-only
 docker compose -f docker-compose.behind-proxy.yml up -d --build web   # or api, per section 5
 curl -s https://ribuon.com/api/health
 ```

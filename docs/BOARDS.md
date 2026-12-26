@@ -9,9 +9,23 @@ python generate_days.py --days 60                      # the next 60 days (skips
 python generate_days.py --start 2026-10-01 --days 30 --force   # remake a range
 ```
 
-The app serves `boards/daily/` straight from disk, so a new day is live as soon as it
-is written. Keep `boards/daily/` under version control: it's the record of what every
-day was.
+The app serves `daily/` straight from disk, so a new day is live as soon as it is
+written. Keep the boards under version control: they're the record of what every day was.
+
+## The live boards are private
+
+`boards/` in this repo holds only old boards, for development and the tests. The live
+game's are in the private repo `ribuon-boards` (`daily/`, `mini/`, `salt.txt`), because
+each file holds that day's answers. Point the generator at a clone of it, and every
+command here works on that folder instead:
+
+```bash
+export RIBUON_BOARDS_DIR=/path/to/ribuon-boards
+```
+
+`salt.txt` is a secret that goes into every board's seed. Without it anyone could make
+tomorrow's board from this code, so the generator refuses to write into
+`RIBUON_BOARDS_DIR` when it's missing. Never copy it, or an unplayed board, into this repo.
 
 ## Look at a day
 

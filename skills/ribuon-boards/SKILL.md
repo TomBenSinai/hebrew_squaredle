@@ -13,6 +13,9 @@ Full references: `docs/BOARDS.md` (how-to), `docs/ALGORITHM.md` (how it works),
 
 ## Ground rules
 
+- The live boards are in the private repo `ribuon-boards`, not in `boards/` here: set
+  `RIBUON_BOARDS_DIR` to a clone of it first, and commit new boards there. Never put its
+  `salt.txt` or an unplayed board in this public repo.
 - Python 3.10+, standard library only. Everything except `build_wordlists.py` runs offline.
 - Stored boards are the record of past days. **Never regenerate a day that has already
   been played** (today or earlier) unless the user asks for that day specifically; tell

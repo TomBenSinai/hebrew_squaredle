@@ -17,10 +17,13 @@ services:
       dockerfile: Dockerfile.prod
     restart: unless-stopped
     volumes:
-      - ./:/repo:ro                   # wordgame.py, boards/, shapes.json, backend code
+      - ./:/repo:ro                   # wordgame.py, shapes.json, themes/, backend code
+      - ${RIBUON_BOARDS_DIR:?set RIBUON_BOARDS_DIR in .env to the clone of the private boards repo (or ./boards)}:/boards:ro   # daily/ and mini/
       - ribuon-db:/data               # ribuon.db, the players' progress
     environment:
       RIBUON_DB: /data/ribuon.db
+      RIBUON_BOARDS: /boards/daily
+      RIBUON_MINI_BOARDS: /boards/mini
       # Optional login (docs/DEPLOY.md, "Login"): set these in .env. Left empty,
       # each way to log in stays off and the game plays as before.
       RIBUON_PUBLIC_URL: https://${RIBUON_DOMAIN:-ribuon.com}

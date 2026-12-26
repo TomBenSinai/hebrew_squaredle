@@ -84,6 +84,7 @@ export function HelpModal({ open, onClose }: { open: boolean; onClose: () => voi
             <li><b>המילים</b> מגיעות מ-<Source href="http://hspell.ivrix.org.il/">Hspell</Source>, מילון עברי חופשי של נדב הראל ודן קניגסברג. הוספנו לו ידנית סלנג וכתיבים חדשים, והוצאנו מילים פוגעניות</li>
             <li><b>מה נפוץ ומה נדיר</b> - לפי <Source href="https://github.com/rspeer/wordfreq">wordfreq</Source>, מאגר שמודד כמה משתמשים בכל מילה. כך נקבע אם מילה היא מרכזית, בונוס או לא במשחק</li>
             <li><b>ההגדרות</b> מגיעות מ<Source href="https://milog.co.il/">מילוג</Source>. זה מילון אחר, אז יש מילים במשחק שאין להן שם הגדרה</li>
+            <li><b>המשחק עצמו</b> הוא קוד פתוח: <Source href="https://github.com/TomBenSinai/hebrew_squaredle">קוד המקור</Source></li>
           </ul>
         </section>
 

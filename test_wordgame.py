@@ -380,6 +380,19 @@ class TestSchedule(unittest.TestCase):
         self.assertGreaterEqual(len(b.main), 10)
         self.assertEqual(b.relaxed, [])
 
+    def test_a_private_folder_has_its_own_salt(self):
+        import tempfile
+        import generate_days as gd
+        with tempfile.TemporaryDirectory() as tmp:
+            boards = Path(tmp)
+            self.assertEqual(gd.secret_salt(boards), gd.SALT)
+            self.assertEqual(gd.secret_salt(boards, mini=True), gd.MINI_SALT)
+            (boards / "salt.txt").write_text("x" * 40 + "\n")
+            self.assertEqual(len({gd.secret_salt(boards), gd.secret_salt(boards, mini=True),
+                                  gd.SALT, gd.MINI_SALT}), 4)
+            (boards / "salt.txt").write_text("")                        # never fall back quietly
+            self.assertRaises(SystemExit, gd.secret_salt, boards)
+
     def test_mini_is_a_plain_3x3_whatever_the_schedule(self):
         import generate_days as gd
         p = gd.plan_for(date(2026, 9, 26), gd.MINI_SCHEDULE)           # sukkot on the big board
