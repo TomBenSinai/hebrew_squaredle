@@ -77,6 +77,10 @@ CREATE TABLE IF NOT EXISTS reporters (       -- accounts that asked to be known 
     seen       INTEGER NOT NULL DEFAULT 0,   -- and the player saw it
     PRIMARY KEY (player_id, word, kind)
 );
+CREATE TABLE IF NOT EXISTS word_choices (    -- the admin's answer on a word players tried or reported
+    word       TEXT PRIMARY KEY,             -- normalized
+    choice     TEXT NOT NULL                 -- the list it should go on, 'main' or 'bonus', or 'no'
+);
 CREATE TABLE IF NOT EXISTS places (          -- how many started a board on its day, by where (geo.py)
     date       TEXT NOT NULL,
     place      TEXT NOT NULL,                -- '' = unknown
@@ -226,6 +230,13 @@ class ProgressRepo:
         """Everyone who was ever thanked."""
         with self._tx() as db:
             return {r["player_id"] for r in db.execute("SELECT DISTINCT player_id FROM reporters WHERE thanked")}
+
+    def choose(self, words: list[str], choice: str | None) -> None:
+        """The admin's answer on `words`; None takes it back."""
+        with self._tx() as db:
+            db.executemany("DELETE FROM word_choices WHERE word = ?", [(w,) for w in words])
+            if choice:
+                db.executemany("INSERT OR REPLACE INTO word_choices VALUES (?, ?)", [(w, choice) for w in words])
 
     # --- counts with no player in them ------------------------------------------
 

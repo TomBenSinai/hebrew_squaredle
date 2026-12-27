@@ -207,11 +207,19 @@ export interface AdminSeenWord extends AdminWord { seen: number }
 /** a wrong guess: how often it was tried, and on how many boards */
 export interface AdminMiss { w: string; tries: number; boards: number }
 
+export type WordChoice = "main" | "bonus" | "no";
+
+/** a real word the game lacks that many tried, of the `seen` players who had it on a board;
+ *  `rare`: a valid but hardly used form, else it's in use but not in the dictionary */
+export interface AdminCandidate { w: string; tries: number; seen: number; share: number; rare: boolean }
+
 /** a word players reported; `main`: it's a main word (else bonus); `notes`: why, newest first;
  *  `by`: the accounts that agreed to be known, to thank them */
 export interface AdminReport extends AdminMiss {
   main: boolean;
   notes: string[];
+  /** for a missing word: the admin's answer; "in": it's in the game by now */
+  choice?: WordChoice | "in" | null;
   by: { name: string | null; email: string | null; thanked: boolean }[];
 }
 
@@ -231,6 +239,10 @@ export interface AdminStats {
   misses: AdminMiss[];
   /** reported in the range, on a board of any age; `odd` leaves today's board out */
   reports: Record<"missing" | "odd", AdminReport[]>;
+  /** wait for the admin's answer, most tried first */
+  candidates: AdminCandidate[];
+  /** accepted, and not in the game yet */
+  accepted: { w: string; choice: WordChoice }[];
   /** each player counts once a day; "IL/Haifa", "US", or "" when unknown */
   places: { place: string; n: number }[];
 }

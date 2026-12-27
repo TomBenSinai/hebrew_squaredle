@@ -128,6 +128,15 @@
 
 .admwords.misses li { grid-template-columns: minmax(0, 1fr) 2.7em minmax(5.6em, auto); }
 @media (min-width: 600px) { .admwords.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; } }
+/* words to add: the answers sit beside the word, under it when there's no room */
+.admwords.cand li { grid-template-columns: minmax(0, 1fr) 2.7em auto; }
+.admverdict { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.admverdict .pill { padding-inline: 9px; }
+.admmore + .admall { margin-inline-start: 14px; }
+.admcols + h3 { margin-top: 24px; }
+.admaccepted { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.admaccepted button { border: 0; background: none; padding: 4px; color: var(--muted); text-decoration: underline; cursor: pointer; }
+@media (max-width: 420px) { .admwords.cand li { grid-template-columns: minmax(0, 1fr) 2.7em; } .admwords.cand .admverdict { grid-column: 1 / -1; margin-bottom: 6px; } }
 /* what players wrote about a reported word */
 .admwords .admwhy { grid-column: 1 / -1; list-style: none; margin: 0 0 6px; padding: 0; padding-inline-start: 10px; border-inline-start: 3px solid var(--line); }
 .admwords .admwhy li { display: block; font-size: .95rem; line-height: 1.45; overflow-wrap: anywhere; }

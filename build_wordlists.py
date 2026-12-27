@@ -35,6 +35,11 @@ Rules
           + slang with Zipf >= --slang-zipf (default 1.0; proves it's in real use)
   Only words of --min-len+ letters made of the 27 Hebrew letters are kept.
 
+  data/unlisted.tsv            also written: real-looking words that made neither list, for the admin
+                               panel to match against players' wrong guesses (normalized form, spelling,
+                               Zipf, 'rare' = valid but below the bar / 'used' = not in Hspell but in
+                               common use). data/not_words.txt names those already turned down
+
 Word lists derived from Hspell are AGPL-3.0 (see sources/COPYING).
 """
 
@@ -43,7 +48,9 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from wordfreq import zipf_frequency
+from wordfreq import get_frequency_dict, zipf_frequency
+
+from wordgame import normalize
 
 HERE = Path(__file__).parent
 SRC, DATA = HERE / "sources", HERE / "data"
@@ -64,6 +71,28 @@ def well_formed(w: str, min_len: int) -> bool:
     """Hebrew letters only; final forms allowed only at the end."""
     return (len(w) >= min_len and set(w) <= HEBREW
             and not any(c in FINALS for c in w[:-1]))
+
+
+def unlisted(rare: set[str], hspell: set[str], listed: set[str], dropped: set[str], min_len: int) -> dict:
+    """normalized word -> (spelling, zipf, why) for what the game lacks and may want."""
+    in_game, known = {normalize(w) for w in listed}, {normalize(w) for w in hspell | listed}
+    dropped = {normalize(w) for w in dropped}
+
+    def respelled(k: str) -> bool:
+        """One ו or י away from a word in the game: ציוה, עוגיה, מיים."""
+        return any(k[:i] + ch + k[i:] in in_game for i in range(1, len(k)) for ch in "וי") or \
+            any(k[:i] + k[i + 1:] in known for i in range(1, len(k)) if k[i] in "וי")
+
+    out = {}
+    for w in rare:
+        out[normalize(w)] = (w, zipf_frequency(w, "he"), "rare")
+    for w in get_frequency_dict("he"):
+        k = normalize(w)
+        if well_formed(w, min_len) and k not in known and (z := zipf_frequency(w, "he")) >= 2 \
+                and not (k[0] in "הובלכמש" and k[1:] in known) and not respelled(k) \
+                and z > out.get(k, ("", 0))[1]:
+            out[k] = (w, z, "used")
+    return {k: v for k, v in out.items() if k not in in_game and k not in dropped}
 
 
 def main() -> None:
@@ -130,6 +159,13 @@ def main() -> None:
         for words in (main_words, bonus_words):
             words.pop(w, None)
         (main_words if where == "main" else bonus_words)[w] = zipf_frequency(w, "he")
+
+    listed = main_words.keys() | bonus_words.keys()
+    dropped = blocked | excluded | names | read_list(DATA / "not_words.txt")
+    rare = {w for w in valid - listed if morph.get(w) in ("base", "infinitive", "plain")}
+    rows = unlisted(rare, hspell, listed, dropped, a.min_len)
+    (DATA / "unlisted.tsv").write_text(
+        "".join(f"{k}\t{w}\t{z:.2f}\t{why}\n" for k, (w, z, why) in sorted(rows.items())), encoding="utf-8")
 
     for name, words in (("main.txt", main_words), ("bonus.txt", bonus_words)):
         lines = [f"{w}\t{z:.2f}" for w, z in sorted(words.items(), key=lambda kv: (-kv[1], kv[0]))]

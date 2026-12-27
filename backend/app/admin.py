@@ -6,6 +6,8 @@ verified email is config.ADMIN_EMAIL. Anyone else gets a plain 404.
                                         words players reported in them
   POST /api/admin/thank {word, kind}    thanks the accounts known to have reported a word: a card
                                         in the game and an award on the leaderboard
+  POST /api/admin/words {words, choice} the admin's answer on words players tried or reported. It's only
+                                        written down: `python -m app.accepted` lists the ones to add
   GET /api/admin/day/{date}             one board: every word and how many found it, the usual
                                         first word, how far players get, who finished first
 
@@ -27,7 +29,7 @@ from collections import Counter, defaultdict
 from contextlib import closing
 from datetime import date as Date, datetime, timedelta
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
@@ -51,6 +53,10 @@ router = APIRouter(prefix="/api/admin")
 MIN_SEEN = 10
 TOP_WORDS = 15
 TOP_REPORTS = 40
+# a word the game lacks is worth a look once this many players tried it, and this share of
+# those who had it on a board. Counts alone won't do: short misspellings top them
+MIN_TRIED = 10
+MIN_TRIED_SHARE = .25
 
 
 def _read(sql: str, args=()) -> list[sqlite3.Row]:
@@ -105,6 +111,39 @@ def _misses(ids: list[str], limit: int) -> list[dict]:
             boards[r["word"]] += 1
     top = sorted(n, key=lambda w: (-n[w], w))[:limit]
     return [{"w": with_final(w), "tries": n[w], "boards": boards[w]} for w in top]
+
+
+def _accepted() -> set[str]:
+    """Normalized words of data/player_words.txt: in the game, though a board made before may lack them."""
+    lines = (config.WORDS_DIR / "player_words.txt").read_text(encoding="utf-8").splitlines()
+    return {normalize(line.split()[0]) for line in lines if line.strip() and not line.startswith("#")}
+
+
+def _choices() -> dict[str, str]:
+    return {r["word"]: r["choice"] for r in _read("SELECT word, choice FROM word_choices")}
+
+
+def _candidates(ids: list[str], finds: dict[str, dict[str, list[str]]]) -> list[dict]:
+    """Real words (data/unlisted.tsv) the game lacks and many of the players who had
+    them on a board tried, most tried first. `rare`: a valid form that's hardly ever
+    written; else it's in common use but not in the dictionary."""
+    if not ids:
+        return []
+    tries, seen = Counter(), Counter()
+    for r in _read(f"SELECT date, word, n FROM misses WHERE date IN ({','.join('?' * len(ids))})", ids):
+        tries[r["word"]] += r["n"]
+        seen[r["word"]] += len(finds[r["date"]])
+    # a page load counts a guess again, so tries can pass the players
+    often = {w: min(1, n / max(1, seen[w])) for w, n in tries.items()
+             if n >= MIN_TRIED and n >= MIN_TRIED_SHARE * seen[w]}
+    out = []
+    with open(config.WORDS_DIR / "unlisted.tsv", encoding="utf-8") as f:
+        for line in f:
+            key, word, _, why = line.rstrip("\n").split("\t")
+            if key in often:
+                out.append({"w": word, "tries": tries[key], "seen": max(tries[key], seen[key]),
+                            "share": round(often[key], 4), "rare": why == "rare"})
+    return sorted(out, key=lambda r: (-r["share"], -r["tries"], r["w"]))
 
 
 def _reports(since: str, mini: bool, today: str) -> dict:
@@ -218,6 +257,18 @@ def _standout_words(days: list[Day], finds: dict[str, dict[str, list[str]]]) -> 
             "bonus": [r for r in rows("bonus", lambda r: (-rate(r), -r["seen"], r["w"])) if r["found"]]}
 
 
+def _judged(finds, ids: list[str], reports: dict) -> dict:
+    """What waits for the admin's answer, and what they accepted that isn't in the game yet.
+    Also marks each word reported as missing with its answer ('in': it's in the game by now)."""
+    choices, inside = _choices(), _accepted()
+    for r in reports["missing"]:
+        key = normalize(r["w"])
+        r["choice"] = "in" if key in inside else choices.get(key)
+    return {"candidates": [r for r in _candidates(ids, finds) if normalize(r["w"]) not in choices.keys() | inside],
+            "accepted": [{"w": with_final(w), "choice": c} for w, c in sorted(choices.items())
+                         if c != "no" and w not in inside]}
+
+
 @router.get("/stats")
 def stats(days: int = Query(30, ge=7, le=90), mini: bool = False, _: dict = Depends(require_admin)):
     today = config.today()
@@ -250,6 +301,7 @@ def stats(days: int = Query(30, ge=7, le=90), mini: bool = False, _: dict = Depe
         who = [p for p, ds in played.items() if max(ds) > _plus(today, -n)]
         return {"players": len(who), "users": sum(map(_is_user, who))}
 
+    reports = _reports(_plus(today, 1 - days), mini, today)
     return {
         "today": today, "since": since, "mini": mini, "series": series,
         "crowd": _crowd(boards[-1], by_day[boards[-1].date]) if boards and boards[-1].on_its_day() else [],
@@ -259,7 +311,9 @@ def stats(days: int = Query(30, ge=7, le=90), mini: bool = False, _: dict = Depe
         # today's board stays out: whoever reads this may still be playing it
         "words": _standout_words([d for d in boards if d.board.date < today], finds),
         "misses": _misses(ids, 30),
-        "reports": _reports(_plus(today, 1 - days), mini, today),
+        "reports": reports,
+        # without today's board, like `words`
+        **_judged(finds, [d.date for d in boards if d.board.date < today], reports),
         "places": _places(ids),
     }
 
@@ -272,6 +326,17 @@ class ThankIn(BaseModel):
 @router.post("/thank")
 def thank(body: ThankIn, _: dict = Depends(require_admin)):
     return {"thanked": repo().thank(normalize(body.word), body.kind)}
+
+
+class WordsIn(BaseModel):
+    words: list[Annotated[str, Field(min_length=1, max_length=64)]] = Field(max_length=500)
+    choice: Literal["main", "bonus", "no"] | None
+
+
+@router.post("/words")
+def choose(body: WordsIn, _: dict = Depends(require_admin)):
+    repo().choose([normalize(w) for w in body.words], body.choice)
+    return {"ok": True}
 
 
 @router.get("/day/{date}")

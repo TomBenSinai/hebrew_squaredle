@@ -1,0 +1,47 @@
+/* one word at a time: right is bonus, left is no, up is the board */
+.swipesheet { width: min(420px, 100%); }
+.swipe { display: grid; gap: 12px; padding: 14px 16px 16px; overflow: hidden auto; }
+.swbar { display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-variant-numeric: tabular-nums; }
+.swdeck { display: grid; }
+.swcard {
+  grid-area: 1 / 1; position: relative; min-width: 0; height: min(340px, 42dvh); padding: 26px 18px 14px;
+  display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;
+  border: 2px solid var(--ink); border-radius: 20px; background: var(--ground);
+  transform: scale(.95) translateY(10px); transition: transform .24s var(--ease-out);
+  user-select: none; -webkit-user-select: none;
+}
+.swcard.top { cursor: grab; touch-action: none; }
+.swcard.held { cursor: grabbing; transition: none; }
+.swcard.leaving { pointer-events: none; }
+.swcard p { margin: 0; line-height: 1.45; }
+.adm h3.swword { display: flex; justify-content: center; gap: 4px; width: 100%; }
+.swword i {
+  display: grid; place-items: center; flex: 0 1 54px; min-width: 0; aspect-ratio: 1; border-radius: 22%;
+  background: var(--ink); color: var(--ground); font: 700 clamp(1.1rem, calc(9rem / var(--n)), 1.9rem)/1 var(--display);
+}
+.swtried { color: var(--muted); }
+.swtried b { color: var(--ink); }
+.swdef { flex: 1; min-height: 0; overflow: hidden; display: grid; align-content: start; gap: 6px; justify-items: center; }
+.swdef p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.swnote { color: var(--muted); overflow-wrap: anywhere; }
+.swcard a { color: var(--muted); font-size: .92rem; padding: 4px 10px; }
+.swstamp {
+  position: absolute; top: 90px; z-index: 1; padding: 4px 16px; border: 4px solid; border-radius: 12px;
+  background: var(--ground); font: 800 1.7rem/1.2 var(--display); pointer-events: none;
+}
+.swstamp.bonus, .swbtns .bonus i { color: #A56A00; }
+.swstamp.no, .swbtns .no i { color: var(--bad); }
+.swstamp.main, .swbtns .main i { color: var(--ink); }
+.swstamp.bonus { left: 16px; rotate: -12deg; }
+.swstamp.no { right: 16px; rotate: 12deg; }
+.swbtns { display: flex; justify-content: center; gap: 26px; }
+.swbtns button { display: grid; justify-items: center; gap: 5px; min-width: 62px; padding: 0; border: 0; background: none; font-weight: 700; cursor: pointer; }
+.swbtns i {
+  display: grid; place-items: center; width: 56px; height: 56px; border: 2px solid; border-radius: 50%;
+  font: 800 1.5rem/1 var(--display); background: var(--paper);
+}
+.swbtns button:active i { scale: .92; }
+.swhint { margin: 0; text-align: center; color: var(--muted); font-size: .88rem; line-height: 1.4; }
+.swdone { display: grid; justify-items: center; gap: 14px; padding: 40px 0; text-align: center; }
+.swdone p { margin: 0; line-height: 1.5; }
+.admgo { margin-bottom: 18px; }

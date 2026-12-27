@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import tempfile
+from pathlib import Path
 from unittest import mock
 
 from app import admin, config, geo, main as api, progress
@@ -169,6 +171,35 @@ class TestNumbers(AdminBase):
         self.assertEqual(self.stats(days=7)["reports"]["odd"], [])
         self.assertEqual(send(word=main), 200)
         self.assertEqual([o["tries"] for o in self.stats(days=7)["reports"]["odd"]], [2])
+
+    def test_candidates(self):
+        """A real word the game lacks shows once enough of those who had it tried it, until it's answered."""
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(config, "WORDS_DIR", Path(tmp)), \
+                mock.patch.object(admin, "MIN_TRIED", 2):
+            Path(tmp, "unlisted.tsv").write_text("אבגד\tאבגד\t2.50\tused\nאבגה\tאבגה\t0.00\trare\n"
+                                                 "אבגמ\tאבגם\t0.00\trare\n", encoding="utf-8")
+            accepted = Path(tmp, "player_words.txt")
+            accepted.write_text("# note\n", encoding="utf-8")
+            self.put(self.client(), D1, words(D1, 1))
+            for ws in ({"אבגד", "אבגה", "גדהו"}, {"אבגד", "אבגמ", "גדהו"}, {"אבגד", "אבגמ"}):
+                repo().add_misses(D1, ws)
+            self.assertEqual(self.stats()["candidates"], [])          # today's board stays covered
+            self.today = D2
+            got = lambda: [(c["w"], c["tries"], c["rare"]) for c in self.stats()["candidates"]]
+            self.assertEqual(got(), [("אבגד", 3, False), ("אבגם", 2, True)])
+            # tried by too few of those who had it
+            with mock.patch.object(admin, "_finds", lambda ids: {i: dict.fromkeys(range(10), []) for i in ids}):
+                self.assertEqual(got(), [("אבגד", 3, False)])
+            say = lambda c, words, choice: c.post("/api/admin/words", json={"words": words, "choice": choice}).status_code
+            self.assertEqual(say(self.client(), ["אבגד"], "main"), 404)
+            self.assertEqual(say(self.boss, ["אבגד"], "maybe"), 422)
+            self.assertEqual([say(self.boss, ["אבגד"], "main"), say(self.boss, ["אבגם"], "no")], [200, 200])
+            self.assertEqual(got(), [])
+            self.assertEqual(self.stats()["accepted"], [{"w": "אבגד", "choice": "main"}])
+            self.assertEqual(say(self.boss, ["אבגם"], None), 200)
+            self.assertEqual(got(), [("אבגם", 2, True)])
+            accepted.write_text("אבגד main\n", encoding="utf-8")      # it made the game
+            self.assertEqual(self.stats()["accepted"], [])
 
     def test_report_notes(self):
         w = list(get_day(D1).board.main)[0]

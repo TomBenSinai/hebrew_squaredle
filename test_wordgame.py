@@ -8,6 +8,7 @@ from pathlib import Path
 
 from dataclasses import replace
 
+from add_words import add_words
 from wordgame import (BLOCKED, BONUS, MAIN, PRESETS, Board, Game, Lexicon, Settings, Shape,
                       Theme, daily_board, is_valid_path, main_cells, neighbors, normalize, preset,
                       settings_for, solve, word_points)
@@ -220,6 +221,18 @@ class TestGeneration(unittest.TestCase):
                      max_steps=50, max_attempts=1, relax=0)
         with self.assertRaises(RuntimeError):
             daily_board(date(2026, 9, 20), LEX, s)
+
+
+class TestAddWords(unittest.TestCase):
+    def test_new_words_reach_a_board_that_spells_them(self):
+        board = lambda: Board("2030-01-01", list("אבגדהוזחט"), {"אבגד": (0, 1, 2, 3)}, {}, 1)
+        b = board()
+        self.assertEqual(add_words(b, {"אבהד": "bonus", "אבגד": "main", "אגבה": "main"}, False), ["אבהד"])
+        self.assertEqual("".join(b.grid[c] for c in b.bonus["אבהד"]), "אבהד")
+        self.assertEqual(list(b.main), ["אבגד"])
+        b = board()                                          # two bonus words to one main: one too many
+        self.assertEqual(add_words(b, {"אבהד": "bonus", "דהבא": "bonus"}, False), ["אבהד"])
+        self.assertEqual(list(b.bonus), ["אבהד"])
 
 
 class TestGame(unittest.TestCase):

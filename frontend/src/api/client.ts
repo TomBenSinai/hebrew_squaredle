@@ -1,6 +1,6 @@
 import type {
   AdminDay, AdminStats, AuthInfo, CellCounts, CheckResult, DayProgress, DaysResponse, DayStats, Definition, FoundWord, GiftResult, Leaderboard,
-  PublicBoard, User,
+  PublicBoard, User, WordChoice,
 } from "./types";
 
 export class ApiError extends Error {
@@ -78,6 +78,8 @@ export const api = {
       request<AdminStats>(`/admin/stats?days=${days}&mini=${mini}`, { cache: "no-store" }),
     /** thanks everyone known to have reported the word */
     thank: (word: string, kind: "missing" | "odd") => post<{ thanked: number }>("/admin/thank", { word, kind }),
+    /** the answer on words players miss; null takes it back */
+    choose: (words: string[], choice: WordChoice | null) => post<{ ok: true }>("/admin/words", { words, choice }),
     day: (id: string) => request<AdminDay>(`/admin/day/${id}`, { cache: "no-store" }),
   },
 

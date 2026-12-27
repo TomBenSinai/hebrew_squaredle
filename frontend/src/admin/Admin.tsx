@@ -1,8 +1,9 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { api, ApiError } from "../api/client";
-import type { AdminDay, AdminDayRow, AdminMiss, AdminReport, AdminStats, AdminWord } from "../api/types";
+import type { AdminCandidate, AdminDay, AdminDayRow, AdminMiss, AdminReport, AdminStats, AdminWord, WordChoice } from "../api/types";
 import { Loader } from "../components";
 import { shortDate, weekday } from "../lib/dates";
+import { Swipe, type SwipeCard } from "./Swipe";
 import "./Admin.css";
 
 const RANGES = [14, 30, 90];
@@ -69,10 +70,11 @@ export default function Admin() {
         <Trend stats={stats} range={range} onRange={setRange} picked={dayId} onPick={setPicked} />
         {dayId && <div className="admboard"><DayCard id={dayId} tick={tick} onPick={setPicked} /></div>}
         <Standouts stats={stats} />
+        <Candidates stats={stats} onChosen={() => setTick(t => t + 1)} />
         <Section title="ניחושים שגויים" note="מילים שניסו ולא ברשימה, בכל הלוחות בטווח. מילה אמיתית שחוזרת כאן כנראה חסרה במילון.">
           <Misses rows={stats.misses} wide />
         </Section>
-        <Reports stats={stats} onThanked={() => setTick(t => t + 1)} />
+        <Reports stats={stats} onChange={() => setTick(t => t + 1)} />
         <People stats={stats} />
         <Places stats={stats} />
         <Boards stats={stats} onPick={setPicked} />
@@ -339,13 +341,113 @@ function Misses({ rows, wide }: { rows: AdminMiss[]; wide?: boolean }) {
   );
 }
 
-function Reports({ stats, onThanked }: { stats: AdminStats; onThanked: () => void }) {
+const CHOICES: Record<WordChoice, string> = { main: "ללוח", bonus: "לבונוס", no: "לא" };
+
+/** The three answers on a word the game lacks. */
+function Verdict({ w, onChosen }: { w: string; onChosen: () => void }) {
+  const [state, setState] = useState<"busy" | "failed" | null>(null);
+  const choose = (c: WordChoice) => {
+    setState("busy");
+    api.admin.choose([w], c).then(() => { setState(null); onChosen(); }, () => setState("failed"));
+  };
+  return (
+    <span className="admverdict" role="group" aria-label={`להוסיף את ${w}?`}>
+      {(Object.keys(CHOICES) as WordChoice[]).map(c => (
+        <button key={c} type="button" className="pill" disabled={state === "busy"} onClick={() => choose(c)}>{CHOICES[c]}</button>
+      ))}
+      {state === "failed" && <span className="admerr" role="alert">לא נשמר, נסו שוב</span>}
+    </span>
+  );
+}
+
+/** Words that passed the bar to be added: real, not in the game, and tried by many who could. */
+function Candidates({ stats, onChosen }: { stats: AdminStats; onChosen: () => void }) {
+  const { candidates, accepted } = stats;
+  const [swiping, setSwiping] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const send = (words: string[], c: WordChoice | null) => {
+    setFailed(false);
+    api.admin.choose(words, c).then(onChosen, () => setFailed(true));
+  };
+  const rare = candidates.filter(r => r.rare);
+  const reported = new Map(stats.reports.missing.filter(r => !r.choice).map(r => [r.w, r]));
+  const reports = (n: number) => count(n, "דיווח אחד", "דיווחים");
+  // words in use first, then what only players reported, then the rare forms
+  const cards: SwipeCard[] = [
+    ...candidates.map(r => ({
+      w: r.w, rank: r.rare ? 2 : 0, why: r.rare ? "במילון, אבל נדירה" : "בשימוש, לא במילון",
+      tried: `${share(r.share)} ניסו (${num(r.tries)} מתוך ${num(r.seen)})` + (reported.has(r.w) ? ` · ${reports(reported.get(r.w)!.tries)}` : ""),
+      notes: reported.get(r.w)?.notes ?? [],
+    })),
+    ...[...reported.values()].filter(r => !candidates.some(c => c.w === r.w))
+      .map(r => ({ w: r.w, rank: 1, why: "שחקנים דיווחו שהיא חסרה", tried: reports(r.tries), notes: r.notes })),
+  ].sort((a, b) => a.rank - b.rank);
+  const all = () => {
+    if (window.confirm(`להוסיף לבונוס את כל ${num(rare.length)} המילים מהמילון?`)) send(rare.map(r => r.w), "bonus");
+  };
+  return (
+    <Section title="מועמדות להוספה"
+      note="מילים אמיתיות שחסרות במשחק, ושלפחות 10 שחקנים ורבע ממי שהיו אצלם בלוח ניסו. האחוז הוא כמה מהם ניסו. בלי הלוח של היום.">
+      {failed && <p className="admerr" role="alert">לא נשמר, נסו שוב.</p>}
+      {cards.length > 0 && (
+        <button type="button" className="btn primary admgo" onClick={() => setSwiping(true)}>
+          מעבר על {count(cards.length, "מילה אחת", "מילים")} בהחלקה
+        </button>
+      )}
+      <Swipe open={swiping} cards={cards} onClose={() => { setSwiping(false); onChosen(); }} />
+      <div className="admcols">
+        <div><h3>בשימוש, לא במילון</h3><p className="admnote">מילים נפוצות בעברית. אולי יש כאן גם שמות.</p>
+          <CandidateList rows={candidates.filter(r => !r.rare)} onChosen={onChosen} /></div>
+        <div><h3>במילון, אבל נדירות</h3><p className="admnote">צורות תקינות שכמעט לא כותבים, ובכל זאת מנסים.</p>
+          <CandidateList rows={rare} onChosen={onChosen} />
+          {rare.length > 1 && <button type="button" className="pill admall" onClick={all}>כולן לבונוס</button>}</div>
+      </div>
+      {accepted.length > 0 && (
+        <>
+          <h3>אושרו, ייכנסו בעדכון המילים הבא</h3>
+          <ul className="admaccepted">
+            {accepted.map(r => (
+              <li key={r.w}><b>{r.w}</b> {CHOICES[r.choice]}
+                <button type="button" aria-label={`ביטול האישור של ${r.w}`} onClick={() => send([r.w], null)}>ביטול</button></li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Section>
+  );
+}
+
+function CandidateList({ rows, onChosen }: { rows: AdminCandidate[]; onChosen: () => void }) {
+  const [open, setOpen] = useState(false);
+  if (!rows.length) return <p className="admnote">אין כרגע.</p>;
+  return (
+    <>
+      <ol className="admwords cand">
+        {(open ? rows : rows.slice(0, SHORT)).map(r => (
+          <li key={r.w}>
+            <WordBar w={r.w} fill={r.share} /><b>{share(r.share)}</b>
+            <Verdict w={r.w} onChosen={onChosen} />
+          </li>
+        ))}
+      </ol>
+      {rows.length > SHORT && (
+        <button type="button" className="admmore" onClick={() => setOpen(o => !o)}>
+          {open ? "פחות" : `כל ${num(rows.length)} המילים`}
+        </button>
+      )}
+    </>
+  );
+}
+
+const ANSWERED = { main: "אושרה ללוח", bonus: "אושרה לבונוס", no: "נדחתה", in: "כבר במשחק ✓" };
+
+function Reports({ stats, onChange }: { stats: AdminStats; onChange: () => void }) {
   const { missing, odd } = stats.reports;
   const [failed, setFailed] = useState<string | null>(null);
   const thank = (word: string, kind: "missing" | "odd") => {
     if (!window.confirm(`להגיד תודה על ${word}? המדווחים יראו כרטיס תודה במשחק ויקבלו פרס בטבלת המובילים.`)) return;
     setFailed(null);
-    api.admin.thank(word, kind).then(onThanked, () => setFailed(`${kind} ${word}`));
+    api.admin.thank(word, kind).then(onChange, () => setFailed(`${kind} ${word}`));
   };
   const list = (rows: AdminReport[], kind: "missing" | "odd", tag?: (r: AdminReport) => string) => rows.length ? (
     <ol className="admwords misses">
@@ -354,6 +456,9 @@ function Reports({ stats, onThanked }: { stats: AdminStats; onThanked: () => voi
           <WordBar w={r.w} fill={0} /><b>{num(r.tries)}</b>
           <small dir="rtl">{[tag?.(r), r.boards > 1 && `ב-${num(r.boards)} לוחות`].filter(Boolean).join(" · ")}</small>
           {r.notes.length > 0 && <ul className="admwhy">{r.notes.map((n, i) => <li key={i}><bdi>{n}</bdi></li>)}</ul>}
+          {kind === "missing" && <div className="admby">
+            {r.choice ? <b>{ANSWERED[r.choice]}</b> : <Verdict w={r.w} onChosen={onChange} />}
+          </div>}
           {r.by.length > 0 && (
             <div className="admby">
               <span>{r.by.map((p, i) => (
