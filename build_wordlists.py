@@ -15,6 +15,8 @@ Sources
   data/function_words.txt      untagged-but-real words (עכשיו, אתמול, שלושה...)
   data/extra_spellings.txt     2017 Academy spellings Hspell lacks (חוכמה, תיאטרון...)
   data/slang.txt               colloquial words -> always BONUS
+  data/player_words.txt        words players reported and the owner accepted -> the list named
+                               on their line, whatever their frequency
   data/blocklist.txt           never valid; the generator also keeps them off boards
   data/blocked_lemmas.txt      block EVERY form of these words (matched on Hspell's lemma);
                                all blocked forms are written to data/blocked_forms.txt
@@ -120,6 +122,14 @@ def main() -> None:
         if well_formed(w, a.min_len) and z >= a.slang_zipf:
             bonus_words[w] = z
             slang_kept += 1
+
+    for line in read_list(DATA / "player_words.txt"):
+        w, where = line.split()
+        if not well_formed(w, a.min_len) or w in blocked or where not in ("main", "bonus"):
+            raise SystemExit(f"player_words.txt: can't add {line!r}")
+        for words in (main_words, bonus_words):
+            words.pop(w, None)
+        (main_words if where == "main" else bonus_words)[w] = zipf_frequency(w, "he")
 
     for name, words in (("main.txt", main_words), ("bonus.txt", bonus_words)):
         lines = [f"{w}\t{z:.2f}" for w, z in sorted(words.items(), key=lambda kv: (-kv[1], kv[0]))]

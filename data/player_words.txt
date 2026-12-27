@@ -1,0 +1,12 @@
+# Words players reported as missing and the game's owner accepted. Each line says which
+# list the word goes on, whatever its frequency:  word main  |  word bonus
+# (השקטה is common only as "the quiet one", so it is bonus.) Lines starting with # are ignored.
+רטרו main
+קראט main
+טחור bonus
+אפסר bonus
+השקטה bonus
+הנשקה bonus
+לקטור bonus
+קטרגל bonus
+גרפס bonus
