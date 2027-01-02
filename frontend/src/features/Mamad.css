@@ -20,15 +20,20 @@
 .modal .sheet.mamadcard { height: auto; max-height: min(92%, 620px); max-width: 420px; }
 .mamadtitle { display: flex; align-items: center; gap: 12px; }
 .mamadtitle .ilflag { height: 30px; }
+.mamadwelcome p { margin: 12px 0 0; font-size: 1.08rem; line-height: 1.5; text-wrap: pretty; }
+.mamadactions { display: grid; gap: 6px; justify-items: center; margin-top: 20px; }
+.mamadactions .btn { width: 100%; padding-block: 11px; font-size: 1.05rem; }
+.mamadactions .linkish { padding: 8px; }
 .mamadlead { margin: 12px 0 16px; font-size: 1.05rem; line-height: 1.45; }
 .mamadgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
 .mamadtile {
   display: grid; justify-items: center; gap: 4px;
-  min-width: 0; padding: 12px 8px;
+  min-width: 0; padding: 12px 6px;
   border: 1.5px solid var(--line); border-radius: 10px;
   background: var(--paper); cursor: pointer;
 }
 .mamadtile b { font-family: var(--display); font-weight: 800; font-size: 1.6rem; line-height: 1; }
+.mamadshape { font-weight: 600; font-size: .86rem; line-height: 1.2; white-space: nowrap; }
 .mamadcount { color: var(--muted); font-size: .82rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mamadtile .pbar.slim { width: 100%; }
 .mamadtile:hover, .mamadtile.current { border-color: var(--ink); }

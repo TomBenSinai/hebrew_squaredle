@@ -47,6 +47,9 @@ class Campaign:
     points: list[tuple[str, str]]   # (bold title, text)
     after: str                      # the paragraph after the points
     button: str
+    mark: str = ""                  # beside the name at the top
+    line: str = "#E8A82A"           # the rule under the name
+    accent: str = "#9A6400"         # the points' titles
 
 
 CAMPAIGNS = {
@@ -63,6 +66,22 @@ CAMPAIGNS = {
         ],
         after="פספסתם יום? הלוחות הקודמים מחכים בארכיון, ואפשר להשלים אותם ולהדליק את הנרות שחסרים.",
         button="לשחק עכשיו",
+        mark="🕎",
+    ),
+    "mamad": Campaign(
+        subject="יחד ננצח: לוחות ממ״ד חדשים בריבועון 🇮🇱",
+        lead="בזמנים אלו ריבועון כאן כדי להעביר לכם את הזמן בממ״ד. הוספנו לוחות מיוחדים, בכל מיני צורות, "
+             "שפתוחים בכל שעה, לצד הלוח היומי.",
+        points=[
+            ("גם בלי קליטה", "פתחו את האתר מראש, לפני שנכנסים לממ״ד. הלוחות נטענים יחד איתו, "
+                              "ואפשר להמשיך לשחק כל עוד הדף פתוח."),
+            ("בקרוב", "לוח משותף, למשחק ביחד עם כל יושבי הממ״ד."),
+        ],
+        after="שמרו על עצמכם, ומאחלים לכולנו זמנים שקטים.",
+        button="ללוחות הממ״ד",
+        mark="🇮🇱",
+        line="#0038B8",
+        accent="#0038B8",
     ),
 }
 
@@ -74,8 +93,8 @@ HTML = """<!doctype html>
 <html lang="he" dir="rtl"><body dir="rtl" style="margin:0;padding:24px;background:#E9EEF8;font-family:Arial,sans-serif;color:#10225A">
 <div dir="rtl" style="direction:rtl;text-align:right">
 <table role="presentation" dir="rtl" width="100%" style="direction:rtl;max-width:480px;margin:0 auto;background:#fff;border:1.5px solid #10225A;border-radius:6px">
-<tr><td dir="rtl" align="right" style="direction:rtl;text-align:right;padding:20px 24px 12px;border-bottom:2px solid #E8A82A">
-  <div style="font-size:28px;font-weight:800;line-height:1">ריבועון 🕎</div>
+<tr><td dir="rtl" align="right" style="direction:rtl;text-align:right;padding:20px 24px 12px;border-bottom:2px solid {line}">
+  <div style="font-size:28px;font-weight:800;line-height:1">ריבועון {mark}</div>
 </td></tr>
 <tr><td dir="rtl" align="right" style="direction:rtl;text-align:right;padding:20px 24px 26px;font-size:16px;line-height:1.55">
   <p style="margin:0 0 16px">{lead}</p>
@@ -89,7 +108,7 @@ HTML = """<!doctype html>
 </div>
 </body></html>
 """
-POINT = ('<p style="margin:0 0 12px"><b style="color:#9A6400">{title}:</b> {text}</p>')
+POINT = ('<p style="margin:0 0 12px"><b style="color:{accent}">{title}:</b> {text}</p>')
 
 
 def render(c: Campaign) -> tuple[str, str]:
@@ -98,8 +117,8 @@ def render(c: Campaign) -> tuple[str, str]:
     # ‏ (RLM) starts each line right-to-left in clients that show the plain text
     text = "\n\n".join(["‏" + c.lead, *(f"‏{t}: {x}" for t, x in c.points), "‏" + c.after, link, "‏" + FOOT]) + "\n"
     html = HTML.format(lead=escape(c.lead), after=escape(c.after), button=escape(c.button), foot=escape(FOOT),
-                       link=escape(link, quote=True),
-                       points="\n  ".join(POINT.format(title=escape(t), text=escape(x)) for t, x in c.points))
+                       link=escape(link, quote=True), mark=c.mark, line=c.line,
+                       points="\n  ".join(POINT.format(title=escape(t), text=escape(x), accent=c.accent) for t, x in c.points))
     return text, html
 
 

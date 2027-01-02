@@ -200,12 +200,14 @@ PACK_TRIES = 60
 
 
 def _make_pack_board(job):
-    """Board `n` of a pack, made again until no main word starts with one of the
-    theme's `avoid` stems."""
+    """Board `n` of a pack, made again until it keeps to the bonus cap and no main
+    word starts with one of the theme's `avoid` stems."""
     name, n, out = job
     raw = json.loads((HERE / "themes" / f"{name}.json").read_text(encoding="utf-8"))
-    theme = replace(load_theme(name), required=tuple(raw["boards"][n - 1]))
-    s = settings_for(resolve_shape(theme.shape, load_shapes()), _lex, **raw.get("settings", {}))
+    spec = raw["boards"][n - 1]
+    theme = replace(load_theme(name), required=tuple(spec["required"]))
+    s = settings_for(resolve_shape(spec["shape"], load_shapes()), _lex,
+                     **{**raw.get("settings", {}), **spec.get("settings", {})})
     s = replace(s, theme=theme)
     avoid = tuple(normalize(w) for w in raw.get("avoid", ()))
     for t in range(PACK_TRIES):
@@ -214,7 +216,9 @@ def _make_pack_board(job):
             board = generate(seed, _lex, s, f"{name}-{n}")
         except RuntimeError:
             continue
-        if not any(normalize(w).startswith(avoid) for w in board.main):
+        # `relax` may have let the bonus words flood the board: that isn't worth keeping
+        flooded = len(board.bonus) > s.max_bonus_ratio * len(board.main)
+        if not flooded and not any(normalize(w).startswith(avoid) for w in board.main):
             save_board(board, out)
             return n, board, t + 1
     return n, None, PACK_TRIES
@@ -237,7 +241,7 @@ def make_pack(name: str, data: str, force: bool, workers: int | None) -> None:
             if board is None:
                 print(f"  {n}: FAILED after {tries} tries")
                 continue
-            print(f"  {n}: {len(board.main)} main, {len(board.bonus)} bonus, try {tries}, "
+            print(f"  {n}: {board.shape.name or board.shape.key}, {len(board.main)} main, {len(board.bonus)} bonus, try {tries}, "
                   f"theme words: {' '.join(board.theme['words'])}"
                   + (f", loosened: {'; '.join(board.relaxed)}" if board.relaxed else ""))
 

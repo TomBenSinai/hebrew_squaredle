@@ -1,4 +1,4 @@
-"""The shelter boards: seven 5x5 boards on no day, open to everyone, never ranked.
+"""The shelter boards: seven boards on no day, open to everyone, never ranked.
 
     python -m unittest discover -s tests -v
 """
@@ -22,10 +22,14 @@ class TestMamad(Base):
         self.assertEqual({b["theme"] for b in boards}, {"יחד ננצח"})
         self.assertEqual({b["skin"]["name"] for b in boards}, {"mamad"})
 
-    def test_each_is_a_5x5_open_without_login(self):
+    def test_each_is_open_without_login(self):
         for i in IDS:
-            b = self.client().get(f"/api/boards/{i}").json()
-            self.assertEqual((b["date"], b["mask"]), (i, ["XXXXX"] * 5))
+            self.assertEqual(self.client().get(f"/api/boards/{i}").json()["date"], i)
+
+    def test_bonus_words_do_not_flood_them(self):
+        for i in IDS:
+            board = get_day(i).board
+            self.assertLessEqual(len(board.bonus), 1.7 * len(board.main), i)
 
     def test_progress_saves_but_is_not_ranked(self):
         c, words = self.client(), list(get_day(IDS[0]).board.main)[:2]

@@ -51,6 +51,13 @@ class TestBroadcast(Base):
         self.run_send(True)
         self.assertNotIn("c@x.com", self.out)
 
+    def test_each_campaign_keeps_its_own_look(self):
+        hanukkah, mamad = (str(broadcast.render(broadcast.CAMPAIGNS[c])) for c in ("hanukkah", "mamad"))
+        self.assertIn("🕎", hanukkah)
+        self.assertIn("#E8A82A", hanukkah)
+        self.assertNotIn("🕎", mamad)
+        self.assertIn("#0038B8", mamad)
+
     def test_the_email_reads_right_to_left_with_a_link(self):
         text, html = broadcast.render(broadcast.CAMPAIGNS["hanukkah"])
         self.assertIn('dir="rtl"', html)

@@ -14,5 +14,8 @@
   "star":    {"title": "מגן דוד", "mask": ["...X...", "..XXX..", "XXXXXXX", ".XXXXX.", "XXXXXXX", "..XXX..", "...X..."], "settings": {"max_main": 100}},
   "hourglass": {"title": "שעון חול", "mask": ["XXXXX", ".XXX.", "..X..", ".XXX.", "XXXXX"]},
   "dreidel": {"title": "סביבון", "mask": ["..X..", "XXXXX", "XXXXX", "XXXXX", ".XXX.", "..X.."]},
-  "hanukkiah": {"title": "חנוכייה", "mask": ["X.X.X.X", "XXXXXXX", ".XXXXX.", "..XXX..", "...X...", ".XXXXX."]}
+  "hanukkiah": {"title": "חנוכייה", "mask": ["X.X.X.X", "XXXXXXX", ".XXXXX.", "..XXX..", "...X...", ".XXXXX."]},
+  "shield":  {"title": "מגן", "mask": ["XXXXX", "XXXXX", "XXXXX", ".XXX.", "..X.."]},
+  "plane":   {"title": "מטוס", "mask": ["...X...", "..XXX..", "XXXXXXX", "..XXX..", "...X...", "..XXX.."]},
+  "house":   {"title": "בית", "mask": ["..X..", ".XXX.", "XXXXX", "XXXXX", "XX.XX"]}
 }
