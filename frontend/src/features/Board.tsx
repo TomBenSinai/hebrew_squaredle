@@ -69,7 +69,7 @@ export function Board({ layout, path, live, hints, flash, spin, won, theirs, til
             state={stateOf(i)} dead={live ? !live.has(i) : false}
             starts={hints?.starts?.[i]}
             uses={hints?.uses?.[i]}
-            their={theirPath && theirPath.includes(i) ? theirPath.indexOf(i) : undefined} />
+            their={theirs && theirPath?.includes(i) ? { n: theirs.n, at: theirPath.indexOf(i) } : undefined} />
         ))}
       </div>
       {theirs && theirPath && <TheirWord key={theirs.n} find={theirs} path={theirPath} tileRefs={tileRefs} />}

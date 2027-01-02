@@ -44,12 +44,20 @@
    after another along the line, and a tag says who. Over in two seconds or so, and
    it never takes the touch: swiping goes on through it.
    --letter, --stay: hooks/useTheirFinds.ts. --k: the letter's place in the word. */
-.tile.their { z-index: 1; animation: their var(--stay) var(--ease-out) both; animation-delay: calc(var(--k) * var(--letter)); }
-@keyframes their {
-  8% { transform: scale(1.1); background: var(--their); color: #FFFFFF; opacity: 1; }
-  18%, 78% { transform: none; background: var(--their); color: #FFFFFF; opacity: 1; }
+/* a letter no word needs any more is faint, and would dim the colour over it */
+.tile.their { z-index: 1; opacity: 1; }
+.theirlit {
+  position: absolute; inset: 0; display: grid; place-items: center; border-radius: inherit;
+  background: var(--their); color: #FFFFFF;
+  animation: theirlit var(--stay) var(--ease-out) both; animation-delay: calc(var(--k) * var(--letter));
 }
-.tile.their .hint { opacity: 0; }
+/* the player's own swipe shows over it */
+.tile.on .theirlit { visibility: hidden; }
+@keyframes theirlit {
+  from, to { opacity: 0; transform: none; }
+  8% { opacity: 1; transform: scale(1.1); }
+  18%, 78% { opacity: 1; transform: none; }
+}
 .trace.their polyline {
   stroke: var(--their); stroke-opacity: .6; stroke-dasharray: 1; stroke-dashoffset: 1;
   animation: theirline calc(var(--n) * var(--letter)) linear 60ms forwards,
@@ -73,6 +81,5 @@
 @keyframes theirtag { from { opacity: 0; transform: translateY(10px) scale(.7); } }
 @media (prefers-reduced-motion: reduce) {
   /* global.css stops all movement: lit, still, and gone when its time is up */
-  .tile.their { background: var(--their); color: #FFFFFF; opacity: 1; }
   .trace.their polyline { stroke-dashoffset: 0; }
 }
