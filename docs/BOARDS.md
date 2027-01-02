@@ -155,8 +155,7 @@ with rooms()._tx() as db: db.execute('DELETE FROM live_boards WHERE code IS NULL
 
 The stored ones are for when none is ready: a burst of rooms, a room that skips more than
 40 boards in an hour, or a failed run (it's in the API's log). Nobody has played them, so
-they live in the private `ribuon-boards`, in `together/` (the 30 there were made before, with
-30-95 main words), made with its salt (the theme's
+they live in the private `ribuon-boards`, in `together/`, made with its salt (the theme's
 `"private": true`). Without them, as on a fresh clone of this repo, a room only ever gets
 a live board, and with none ready the player is asked to try again in a moment.
 
@@ -166,7 +165,9 @@ python generate_days.py --pack together        # only the missing ones; commit t
 ```
 
 Of these a room gets one that neither it nor anyone in it has played. Add boards at the end of
-the theme's `boards`; don't remake or delete one, since open rooms hold finds on it.
+the theme's `boards`; don't remake or delete one, since open rooms hold finds on it. To
+replace them all, raise the theme's `first` past the last one and run the command: the old
+ones stay for the rooms on them, and are no longer given out (1-30, which were bigger).
 `RIBUON_ROOMS=0` in the server's `.env` (then `up -d`) takes shared boards off the site;
 `RIBUON_LIVE_BOARDS=0` keeps them, on the stored boards only. Rooms nobody came to for a
 week are deleted every hour, switched off or not.

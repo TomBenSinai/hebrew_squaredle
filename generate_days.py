@@ -234,7 +234,7 @@ def _make_pack_board(job):
     raw = load_pack(name)
     seeds = (int.from_bytes(hashlib.sha256(f"{salt}:{name}:{n}:{t}".encode()).digest()[:8], "big")
              for t in range(PACK_TRIES))
-    board, tries = pack_board(name, raw, raw["boards"][n - 1], _lex, f"{name}-{n}", seeds)
+    board, tries = pack_board(name, raw, raw["boards"][n - raw.get("first", 1)], _lex, f"{name}-{n}", seeds)
     if board:
         save_board(board, out)
     return n, board, tries
@@ -252,7 +252,8 @@ def make_pack(name: str, data: str, force: bool, workers: int | None) -> None:
     out = (BOARDS if private else HERE / "boards") / name
     salt = secret_salt(BOARDS) if private else SALT
     out.mkdir(parents=True, exist_ok=True)
-    jobs = [(name, n, salt, out / f"{n}.json") for n in range(1, len(raw["boards"]) + 1)
+    first = raw.get("first", 1)                      # those before it are retired: kept, never made again
+    jobs = [(name, n, salt, out / f"{n}.json") for n in range(first, first + len(raw["boards"]))
             if force or not (out / f"{n}.json").exists()]
     print(f"{len(jobs)} board(s) to generate -> {out}")
     if not jobs:

@@ -78,6 +78,16 @@ class TestRooms(Base):
         public = self.client().get(f"/api/boards/{room_boards()[0]}").json()
         self.assertEqual((public["number"], public["theme"], public["skin"]["name"]), (1, None, "mamad"))
 
+    def test_retired_boards_are_not_given_out(self):
+        """Those before the theme's `first` only go on for the rooms already on them."""
+        room = self.open()
+        (config.TOGETHER_DIR / "31.json").write_text(json.dumps(
+            {**get_day("together-1").board.to_json(), "date": "together-31"}), encoding="utf-8")
+        self.assertEqual(room_boards(), ["together-31"])
+        self.assertEqual(self.call(ANON_A, "GET", f"/{room['code']}")["board"], room["board"])
+        self.assertEqual(self.client().get(f"/api/boards/{room['board']}").status_code, 200)
+        self.assertEqual(self.call(ANON_A, "POST", f"/{room['code']}/next", {"round": 1})["board"], "together-31")
+
     def test_a_word_found_by_one_is_found_for_all(self):
         room = self.open()
         self.assertRegex(room["code"], r"^[1-9]\d{4}$")
