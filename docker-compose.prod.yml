@@ -14,15 +14,16 @@ services:
     restart: unless-stopped
     volumes:
       - ./:/repo:ro                   # wordgame.py, shapes.json, themes/, backend code
-      - ${RIBUON_BOARDS_DIR:-./boards}:/boards:ro   # daily/ and mini/
+      - ${RIBUON_BOARDS_DIR:-./boards}:/boards:ro   # daily/, mini/ and together/
       - ribuon-db:/data               # ribuon.db, the players' progress
     environment:
       RIBUON_DB: /data/ribuon.db
       RIBUON_MAMAD: ${RIBUON_MAMAD:-1}  # 0 takes the shelter boards off the site
       RIBUON_ROOMS: ${RIBUON_ROOMS:-1}  # 0 takes shared boards (rooms) off the site
-      RIBUON_LIVE_BOARDS: ${RIBUON_LIVE_BOARDS:-1}  # 0: rooms play only the stored boards, none made live
+      RIBUON_LIVE_BOARDS: ${RIBUON_LIVE_BOARDS:-1}  # 0: rooms play only the stored boards (together/), none made live
       RIBUON_BOARDS: /boards/daily
       RIBUON_MINI_BOARDS: /boards/mini
+      RIBUON_TOGETHER_BOARDS: /boards/together
       # Optional login (docs/DEPLOY.md, "Login"): set these in .env. Left empty,
       # each way to log in stays off and the game plays as before.
       RIBUON_PUBLIC_URL: https://${RIBUON_DOMAIN:-ribuon.com}

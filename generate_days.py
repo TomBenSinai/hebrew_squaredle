@@ -15,7 +15,7 @@ shapes.json, themes in themes/*.json.
   python generate_days.py --show 2026-09-19                 # print a stored board
   python generate_days.py --mini --days 60                  # ריבועוני: the 3x3 board for logged-in players
   python generate_days.py --pack mamad                      # the shelter boards, boards/mamad/1.json...
-  python generate_days.py --pack together                   # the boards rooms play together, boards/together/
+  python generate_days.py --pack together                   # the boards rooms fall back on: private, so into RIBUON_BOARDS_DIR
 
 --date makes a one-day change and records it in schedule.json (so later bulk
 runs keep it); add --no-save to just print the board (nothing is written).
@@ -188,6 +188,8 @@ def secret_salt(boards: Path, mini: bool = False) -> str:
     base = MINI_SALT if mini else SALT
     path = boards / "salt.txt"
     if not path.exists():
+        if "RIBUON_BOARDS_DIR" in os.environ:
+            raise SystemExit(f"no salt.txt in {boards}: its boards could be worked out from the public code")
         return base
     secret = path.read_text(encoding="utf-8").strip()
     if len(secret) < 32:
@@ -228,9 +230,9 @@ def pack_board(name: str, raw: dict, spec: dict, lex: Lexicon, board_id: str, se
 
 
 def _make_pack_board(job):
-    name, n, out = job
+    name, n, salt, out = job
     raw = load_pack(name)
-    seeds = (int.from_bytes(hashlib.sha256(f"{SALT}:{name}:{n}:{t}".encode()).digest()[:8], "big")
+    seeds = (int.from_bytes(hashlib.sha256(f"{salt}:{name}:{n}:{t}".encode()).digest()[:8], "big")
              for t in range(PACK_TRIES))
     board, tries = pack_board(name, raw, raw["boards"][n - 1], _lex, f"{name}-{n}", seeds)
     if board:
@@ -245,9 +247,12 @@ def make_pack(name: str, data: str, force: bool, workers: int | None) -> None:
     raw = json.loads(path.read_text(encoding="utf-8"))
     if not raw.get("boards"):
         raise SystemExit(f"themes/{name}.json has no `boards` list, so it isn't a pack")
-    out = HERE / "boards" / name
+    # "private": its answers stay out of this public repo, like the live days'
+    private = raw.get("private", False)
+    out = (BOARDS if private else HERE / "boards") / name
+    salt = secret_salt(BOARDS) if private else SALT
     out.mkdir(parents=True, exist_ok=True)
-    jobs = [(name, n, out / f"{n}.json") for n in range(1, len(raw["boards"]) + 1)
+    jobs = [(name, n, salt, out / f"{n}.json") for n in range(1, len(raw["boards"]) + 1)
             if force or not (out / f"{n}.json").exists()]
     print(f"{len(jobs)} board(s) to generate -> {out}")
     if not jobs:
@@ -295,7 +300,8 @@ def main() -> None:
     p.add_argument("--mini", action="store_true",
                    help="ריבועוני: 3x3 boards into boards/mini/, ignoring schedule.json")
     p.add_argument("--pack", metavar="THEME",
-                   help="make the numbered boards of a theme that has a `boards` list, into boards/THEME/")
+                   help="make the numbered boards of a theme that has a `boards` list, into boards/THEME/, or the "
+                        "private boards folder if the theme says \"private\"")
     p.add_argument("--out", help="where the boards go (default boards/daily, or boards/mini with --mini)")
     p.add_argument("--data", default=str(HERE / "data"))
     p.add_argument("--salt", help="change to get a completely different sequence of boards (default: salt.txt in the boards folder)")
@@ -341,8 +347,6 @@ def main() -> None:
         return
 
     salt = a.salt or secret_salt(BOARDS, a.mini)
-    if "RIBUON_BOARDS_DIR" in os.environ and not a.salt and not (BOARDS / "salt.txt").exists():
-        p.error(f"no salt.txt in {BOARDS}: its boards could be worked out from the public code")
 
     # one-off overrides that apply to every day of this run
     forced: dict = {}

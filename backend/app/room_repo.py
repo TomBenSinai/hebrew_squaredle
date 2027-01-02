@@ -11,6 +11,7 @@ import random
 import sqlite3
 import threading
 import time
+from collections.abc import Callable
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -72,6 +73,14 @@ class NotInRoom(Exception):
     pass
 
 
+class LeftRoom(NotInRoom):
+    """They were in it and left, maybe on another device."""
+
+
+class NoBoards(Exception):
+    """None made live is ready, and there are no stored ones."""
+
+
 class RoomFull(Exception):
     pass
 
@@ -96,14 +105,19 @@ class RoomRepo:
 
     # --- coming and going -----------------------------------------------------
 
-    def create(self, player: str, name: str, boards: list[str]) -> dict:
-        """A new room with `player` in it, on a board made for it, or if none is ready
-        on one of `boards`."""
+    def purge(self) -> None:
+        """Delete the rooms nobody came to for a week."""
+        with self._tx() as db:
+            self._purge(db)
+
+    def create(self, player: str, name: str, boards: list[str], live: bool = True) -> dict:
+        """A new room with `player` in it, on a board made for it, or on one of `boards`
+        if none is ready or `live` is false."""
         with self._tx() as db:
             self._purge(db)
             taken = {r["code"] for r in db.execute("SELECT code FROM rooms")}
             code = next(c for c in iter(lambda: str(random.choice(CODES)), None) if c not in taken)
-            board = self._take_live(db, code) or self._pick(db, boards, [], [player])
+            board = (self._take_live(db, code) if live else None) or self._pick(db, boards, [], [player])
             db.execute("INSERT INTO rooms (code, board, played, touched) VALUES (?, ?, ?, ?)",
                        (code, board, json.dumps([board]), self.now()))
             self._enter(db, code, player, name)
@@ -162,16 +176,17 @@ class RoomRepo:
                     self._bump(db, code)
             return self._view(db, code, player)
 
-    def next_board(self, code: str, player: str, round_: int, boards: list[str], live: bool = True) -> dict:
+    def next_board(self, code: str, player: str, round_: int, boards: list[str],
+                   live: Callable[[], bool] = lambda: True) -> dict:
         """A new board for everyone. Two players asking at once get one: only the
-        first still names the current round. `live` false: one of `boards`, even if
-        there's a new one ready."""
+        first still names the current round. `live` is asked only when the room does
+        move on; if it says no, it's one of `boards` even with a new one ready."""
         with self._tx() as db:
             room = self._room(db, code)
             self._member(db, code, player)
             if room["round"] == round_:
                 played = json.loads(room["played"])
-                board = ((self._take_live(db, code, room["board"]) if live else None)
+                board = ((self._take_live(db, code, room["board"]) if live() else None)
                          or self._pick(db, boards, played, self._here(db, code)))
                 db.execute("UPDATE rooms SET board = ?, round = round + 1, played = ? WHERE code = ?",
                            (board, json.dumps([*played, board]), code))
@@ -225,9 +240,11 @@ class RoomRepo:
 
     @staticmethod
     def _member(db, code: str, player: str) -> sqlite3.Row:
-        me = db.execute("SELECT * FROM room_players WHERE code = ? AND player_id = ? AND here", (code, player)).fetchone()
+        me = db.execute("SELECT * FROM room_players WHERE code = ? AND player_id = ?", (code, player)).fetchone()
         if me is None:
             raise NotInRoom(code)
+        if not me["here"]:
+            raise LeftRoom(code)
         return me
 
     def _enter(self, db, code: str, player: str, name: str) -> None:
@@ -284,6 +301,8 @@ class RoomRepo:
     def _pick(db, boards: list[str], played: list[str], players: list[str]) -> str:
         """A board new to the room, and if there is one, to everybody in it: one
         none of them found a word on in another room. All played: the one longest ago."""
+        if not boards:
+            raise NoBoards
         new = [b for b in boards if b not in played]
         if not new:
             last = {b: i for i, b in enumerate(played)}

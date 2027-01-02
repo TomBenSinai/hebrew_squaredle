@@ -42,6 +42,8 @@ else the anonymous X-Player-Id's.
 
 from __future__ import annotations
 
+import asyncio
+import logging
 from contextlib import asynccontextmanager
 from typing import Annotated
 
@@ -56,12 +58,26 @@ from .boards import Day, all_dates, load_day, mamad_boards, mini_today, playable
 from .deps import current_player, current_user, day, player_key, repo
 from .deps import rooms as room_repo
 
+log = logging.getLogger("uvicorn.error")
+
+
+async def _tidy_rooms() -> None:
+    """Old rooms go, names and all, even if no one opens a new one or rooms are off."""
+    while True:
+        try:
+            await asyncio.to_thread(room_repo().purge)
+        except Exception as e:
+            log.error("could not delete old rooms: %s", e)
+        await asyncio.sleep(3600)
+
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     if rooms.rooms_on():
         make_boards.stock.top_up(room_repo())        # ready before the first room asks
+    tidy = asyncio.create_task(_tidy_rooms())
     yield
+    tidy.cancel()
 
 
 app = FastAPI(title="Ribuon API", lifespan=lifespan)

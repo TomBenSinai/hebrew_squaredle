@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
 import type { DayProgress, FoundWord, Room, RoomPoll } from "../api/types";
-import { playerId } from "./progressStore";
+import { endSession, playerId, sessionEnded } from "./progressStore";
 import { invited, roomHue } from "../lib/together";
 import type { SharedGame } from "./useGame";
 
@@ -35,6 +35,19 @@ const write = (key: string, value: unknown) => {
 export const lastRoomName = () => read<string>(NAME_KEY) ?? "";
 export const keepRoomName = (name: string) => write(NAME_KEY, name);
 
+/** The words found in a room that the server doesn't have yet, sent now: whether none is left. */
+export async function sendRoomFinds(): Promise<boolean> {
+  const w = read<Waiting>(WAITING_KEY);
+  if (!w?.found.length) return true;
+  try {
+    await api.rooms.found(playerId(), w.code, w.round, w.found.map(f => f.w));
+    return true;
+  } catch (e) {
+    // out of the room, or it's gone: nobody is waiting for them
+    return e instanceof ApiError && (e.status === 403 || e.status === 404);
+  }
+}
+
 export interface RoomControl {
   room: Room | null;
   /** has a place in a room, on its board or away from it */
@@ -54,8 +67,9 @@ export interface RoomControl {
   /** to their own board and back, with their place in the room kept */
   stepOut: () => void;
   stepIn: () => void;
-  /** a new board for everyone in the room */
-  next: () => Promise<void>;
+  /** a new board for everyone in the room, in place of the one of `round`: if someone
+      already moved on from it, only what the room is on now */
+  next: (round: number) => Promise<void>;
 }
 
 const isFull = (r: Room | RoomPoll): r is Room => "code" in r;
@@ -143,6 +157,9 @@ export function useRoom(): RoomControl {
         if (!live) return;
         const why = e instanceof ApiError ? e : null;
         if (why?.status === 404) { setClosed(true); drop(); return; }
+        if (sessionEnded(e)) { endSession(); return; }
+        // they left, from another device
+        if (why?.detail === "left" && !leaving.current) { drop(); return; }
         fails++;
         // in the room under another id until a login just now: take the seat again
         if (why?.status === 403 && leaving.current) return;
@@ -176,6 +193,24 @@ export function useRoom(): RoomControl {
     };
   }, [code, take, drop, setWaiting]);
 
+  // another tab of theirs left the room, or went to another one: this one goes along
+  useEffect(() => {
+    const follow = (e: StorageEvent) => {
+      if (e.key !== ROOM_KEY || !seatRef.current) return;
+      const s = read<Seat>(ROOM_KEY);
+      if (s?.code === seatRef.current.code) return;
+      seatRef.current = s && { ...s, away: seatRef.current.away };
+      waitingRef.current = s && read<Waiting>(WAITING_KEY);
+      roomRef.current = null;
+      setSeatState(seatRef.current);
+      setWaitingState(waitingRef.current);
+      setRoom(null);
+      setOffline(false);
+    };
+    window.addEventListener("storage", follow);
+    return () => window.removeEventListener("storage", follow);
+  }, []);
+
   const enter = useCallback((r: Room, name: string) => {
     const old = seatRef.current;
     if (old && old.code !== r.code) api.rooms.leave(playerId(), old.code).catch(() => {});
@@ -189,9 +224,9 @@ export function useRoom(): RoomControl {
 
   const create = useCallback(async (name: string) => enter(await api.rooms.create(playerId(), name), name), [enter]);
   const join = useCallback(async (c: string, name: string) => enter(await api.rooms.join(playerId(), c, name), name), [enter]);
-  const next = useCallback(async () => {
+  const next = useCallback(async (round: number) => {
     const r = roomRef.current;
-    if (r) take(await api.rooms.next(playerId(), r.code, r.round));
+    if (r) take(await api.rooms.next(playerId(), r.code, round));
   }, [take]);
   const leave = useCallback(async () => {
     const s = seatRef.current, w = waitingRef.current;

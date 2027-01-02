@@ -13,7 +13,8 @@ swipes on their own phone, and a word any of them finds is found for all.
 Playing in one needs no login; opening one does (401 login_required). A guest who logs
 in keeps their seat: joining again under the account takes it over, finds and all.
 
-404 no_room, 403 not_in_room (join first), 409 room_full. Clients poll: reception in a
+404 no_room, 403 not_in_room (join first) or left (they left it, maybe on another device),
+409 room_full, 503 no_boards (none is ready yet). Clients poll: reception in a
 shelter comes and goes, and a request every few seconds survives that where a held
 connection doesn't.
 
@@ -35,7 +36,7 @@ from .auth import RateLimit
 from .boards import get_day, room_boards
 from .deps import anon_player, current_player, current_user, rooms
 from .make_boards import stock
-from .room_repo import NoRoom, NotInRoom, RoomFull
+from .room_repo import LeftRoom, NoBoards, NoRoom, NotInRoom, RoomFull
 
 MAX_NAME = 20
 
@@ -49,7 +50,7 @@ live_limit = RateLimit(40, 3600)
 
 
 def rooms_on() -> bool:
-    return config.ROOMS_ON and bool(room_boards())
+    return config.ROOMS_ON and (config.LIVE_BOARDS or bool(room_boards()))
 
 
 def _switched_on() -> None:
@@ -94,10 +95,15 @@ def _ask(fn, *args):
         return fn(*args)
     except NoRoom:
         raise HTTPException(404, "no_room")
+    except LeftRoom:
+        raise HTTPException(403, "left")
     except NotInRoom:
         raise HTTPException(403, "not_in_room")
     except RoomFull:
         raise HTTPException(409, "room_full")
+    except NoBoards:
+        stock.top_up(rooms())
+        raise HTTPException(503, "no_boards")
 
 
 @router.post("")
@@ -108,7 +114,7 @@ def create(body: NameIn, request: Request, player: str = Depends(current_player)
     name = _name(body.name)
     if not create_limit.hit(_address(request)):
         raise HTTPException(429, "too_many")
-    room = rooms().create(player, name, room_boards())
+    room = _ask(rooms().create, player, name, room_boards(), config.LIVE_BOARDS)
     stock.top_up(rooms())
     return room
 
@@ -144,8 +150,9 @@ def found(body: FoundIn, code: str = Code, player: str = Depends(current_player)
 
 @router.post("/{code}/next")
 def next_board(body: RoundIn, code: str = Code, player: str = Depends(current_player)):
-    _ask(rooms().board, code, player)                # in the room, before it counts
-    room = _ask(rooms().next_board, code, player, body.round, room_boards(), live_limit.hit(code))
+    # counted only when this request is the one that moves the room on
+    live = lambda: config.LIVE_BOARDS and live_limit.hit(code)
+    room = _ask(rooms().next_board, code, player, body.round, room_boards(), live)
     stock.top_up(rooms())
     return room
 

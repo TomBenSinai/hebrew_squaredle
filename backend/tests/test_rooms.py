@@ -5,13 +5,19 @@
 
 from __future__ import annotations
 
+import json
+import tempfile
 import time
+from pathlib import Path
 from unittest import mock
 
 from tests.test_auth import ANON_A, ANON_B, Base  # sets up config first
 
+from fastapi.testclient import TestClient  # noqa: E402
+
 from app import config, deps, make_boards, room_repo, rooms as rooms_api  # noqa: E402
 from app.boards import get_day, room_boards  # noqa: E402
+from app.main import app  # noqa: E402
 
 ANON_C = "anon-cccc-3333"
 
@@ -23,12 +29,29 @@ class TestRooms(Base):
         rooms_api.guess_limit.reset()
         rooms_api.live_limit.reset()
         # no boards made in the background: each test says which are ready
-        off = mock.patch.object(config, "LIVE_BOARDS", False)
+        off = mock.patch.object(make_boards.stock, "top_up", lambda repo: None)
         off.start()
         self.addCleanup(off.stop)
+        self.stored_boards()
         # A is logged in, so they can open rooms; B and C are guests
         self.account = self.client()
         self.email_login(self.account, "a@example.com")
+
+    def stored_boards(self):
+        """A pack to fall back on. The real one is private, so these are boards of days
+        long gone: 1 and 3 are of one shape, 2 of another."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        days = [json.loads(f.read_text(encoding="utf-8")) for f in sorted(config.BOARDS_DIR.glob("2026-09-*.json"))]
+        shape = days[0]["shape"]["mask"]
+        same = [d for d in days if d["shape"]["mask"] == shape]
+        other = [d for d in days if d["shape"]["mask"] != shape]
+        for n, d in enumerate([same[0], other[0], same[1], other[1], same[2], other[2]], 1):
+            d.pop("theme", None)
+            (Path(tmp.name) / f"{n}.json").write_text(json.dumps({**d, "date": f"together-{n}"}), encoding="utf-8")
+        pack = mock.patch.object(config, "TOGETHER_DIR", Path(tmp.name))
+        pack.start()
+        self.addCleanup(pack.stop)
 
     def call(self, who, method, path="", body=None, status=200, c=None):
         r = (c or (self.account if who == ANON_A else self.client())).request(method, f"/api/rooms{path}", json=body, headers={"X-Player-Id": who})
@@ -48,12 +71,8 @@ class TestRooms(Base):
     def words(room, n, skip=0):
         return list(get_day(room["board"]).board.main)[skip:skip + n]
 
-    def test_boards_are_there_and_not_flooded(self):
-        self.assertGreaterEqual(len(room_boards()), 30)
-        for i in room_boards():
-            b = get_day(i).board
-            self.assertEqual(b.date, i)
-            self.assertLessEqual(len(b.bonus), 1.7 * len(b.main), i)
+    def test_stored_boards(self):
+        self.assertEqual(room_boards(), [f"together-{n}" for n in range(1, 7)])
         self.assertTrue(self.client().get("/api/days").json()["rooms"])
         public = self.client().get(f"/api/boards/{room_boards()[0]}").json()
         self.assertEqual((public["number"], public["theme"], public["skin"]["name"]), (1, None, "mamad"))
@@ -141,7 +160,8 @@ class TestRooms(Base):
         self.call(ANON_B, "POST", f"/{room['code']}/leave", {})
         self.assertEqual([(p["name"], p["here"], p["main"]) for p in self.call(ANON_A, "GET", f"/{room['code']}")["players"]],
                          [("דנה", True, 0), ("יואב", False, 1)])
-        self.call(ANON_B, "GET", f"/{room['code']}", status=403)
+        # not as someone who was never in: their other tabs and devices leave too
+        self.assertEqual(self.call(ANON_B, "GET", f"/{room['code']}", status=403)["detail"], "left")
         back = self.join(room["code"], name="יואבי")
         self.assertEqual((back["me"], back["players"][1]["name"], back["players"][1]["main"]), (2, "יואבי", 1))
 
@@ -221,14 +241,16 @@ class TestRooms(Base):
     @staticmethod
     def ready(*numbers):
         """Boards in stock, as make_boards would put them: stored ones under new ids."""
-        ids = []
-        for n in numbers:
-            ids.append(make_boards.new_id())
-            deps.rooms().add_stock({**get_day(f"together-{n}").board.to_json(), "date": ids[-1]})
-        return ids
+        return [TestRooms.ready_from(get_day(f"together-{n}").board) for n in numbers]
+
+    @staticmethod
+    def ready_from(board):
+        new = make_boards.new_id()
+        deps.rooms().add_stock({**board.to_json(), "date": new})
+        return new
 
     def test_a_room_plays_boards_made_for_it(self):
-        a, same, other = self.ready(1, 7, 2)                 # 1 and 7 are 5x5, 2 is a star
+        a, same, other = self.ready(1, 3, 2)                 # 1 and 3 are of one shape
         room = self.open()
         self.assertEqual(room["board"], a)
         public = self.client().get(f"/api/boards/{a}").json()
@@ -249,6 +271,49 @@ class TestRooms(Base):
         self.assertEqual([b in room_boards() for b in boards], [False, True])
         self.assertEqual(deps.rooms().stock(), 1)
 
+    def test_only_moving_on_counts_as_a_skip(self):
+        self.ready(1, 2, 3)
+        room = self.open()
+        with mock.patch.object(rooms_api.live_limit, "limit", 2):
+            self.call(ANON_A, "POST", f"/{room['code']}/next", {"round": 1})
+            for _ in range(5):                               # late taps on the board before
+                self.call(ANON_A, "POST", f"/{room['code']}/next", {"round": 1})
+            last = self.call(ANON_A, "POST", f"/{room['code']}/next", {"round": 2})
+        self.assertEqual(last["round"], 3)
+        self.assertNotIn(last["board"], room_boards())
+
+    def test_live_boards_switched_off(self):
+        self.ready(1, 2)                                     # left from before
+        with mock.patch.object(config, "LIVE_BOARDS", False):
+            room = self.open()
+            self.assertIn(room["board"], room_boards())
+            self.assertIn(self.call(ANON_A, "POST", f"/{room['code']}/next", {"round": 1})["board"], room_boards())
+        self.assertEqual(deps.rooms().stock(), 2)
+
+    def test_no_stored_boards(self):
+        with tempfile.TemporaryDirectory() as none, mock.patch.object(config, "TOGETHER_DIR", Path(none)):
+            self.assertEqual(self.call(ANON_A, "POST", "", {"name": "דנה"}, 503)["detail"], "no_boards")
+            ready = self.ready_from(get_day("2026-09-03").board)
+            room = self.open()
+            self.assertEqual(room["board"], ready)
+            self.call(ANON_A, "POST", f"/{room['code']}/next", {"round": 1}, 503)
+            self.assertEqual(self.call(ANON_A, "GET", f"/{room['code']}")["round"], 1)
+            with mock.patch.object(config, "LIVE_BOARDS", False):
+                self.assertFalse(self.client().get("/api/days").json()["rooms"])
+
+    def test_old_rooms_go_by_themselves(self):
+        self.open()
+        later = room_repo.RoomRepo.now() + room_repo.ROOM_TTL + 60
+        with mock.patch.object(room_repo.RoomRepo, "now", staticmethod(lambda: later)), \
+                mock.patch.object(config, "ROOMS_ON", False), TestClient(app):       # the server starts
+            end = time.monotonic() + 5
+            left = 1
+            while left and time.monotonic() < end:
+                time.sleep(.02)
+                with deps.rooms()._tx() as db:
+                    left = db.execute("SELECT (SELECT count(*) FROM rooms) + (SELECT count(*) FROM room_players)").fetchone()[0]
+        self.assertEqual(left, 0)
+
     def test_old_rooms_take_their_boards_with_them(self):
         now = room_repo.RoomRepo.now()
         ids = self.ready(1, 2)
@@ -261,7 +326,7 @@ class TestRooms(Base):
     def test_the_stock_fills_itself(self):
         """The real thing: a process of its own makes them."""
         repo = deps.rooms()
-        with mock.patch.object(config, "LIVE_BOARDS", True), mock.patch.object(make_boards, "FULL", 3), \
+        with mock.patch.object(make_boards, "FULL", 3), \
                 mock.patch.object(make_boards, "LOW", 1):
             stock = make_boards.Stock()
             stock.top_up(repo)
@@ -278,8 +343,7 @@ class TestRooms(Base):
         self.assertEqual(board.relaxed, [])
 
     def test_a_run_that_fails_leaves_the_rooms_playing(self):
-        with mock.patch.object(config, "LIVE_BOARDS", True), \
-                mock.patch.object(make_boards.Stock, "_make", side_effect=OSError("no memory")), \
+        with mock.patch.object(make_boards.Stock, "_make", side_effect=OSError("no memory")), \
                 self.assertLogs("uvicorn.error", "ERROR"):
             stock = make_boards.Stock()
             stock.top_up(deps.rooms())

@@ -412,7 +412,7 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode, roo
         progress={mamadOpen ? progressStore.all() : {}} onPick={pickMamad} onDaily={backToDaily} onRoom={openRoom} />
       <RoomModal open={roomOpen} onClose={() => { setRoomOpen(false); setInvite(null); setBack(null); }} control={control} invite={invite}
         loggedIn={loggedIn} onLogin={loginOn ? loginForRoom : undefined} back={back !== null}
-        total={board.mainTotal} onWord={setDefWord} solved={mainFound >= board.mainTotal} onCreated={() => setInvite(null)}
+        total={board.mainTotal} onWord={setDefWord} solved={!!here && mainFound >= board.mainTotal} onCreated={() => setInvite(null)}
         name={user ? user.nickname || user.name : ""} />
       <RoomTable room={room} total={board.mainTotal} open={tableOpen} onClose={() => setTableOpen(false)} onWord={setDefWord} />
       <DefinitionModal word={defWord} onClose={() => setDefWord(null)} onShow={showOnBoard}
@@ -427,7 +427,7 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode, roo
       <FinishModal open={finishOpen && !welcomeOpen && !roomOpen && !tableOpen} onClose={() => setFinishOpen(false)} board={board} bonus={bonusFound}
         onShare={shareProgress} hanukkah={hanukkahDay ? solvedNights : undefined}
         onMamad={mamad && shelter.length > 0 ? () => { setFinishOpen(false); setMamadOpen(true); } : undefined}
-        room={room ? { players: <RoomPlayers room={room} total={board.mainTotal} />, onNext: () => { control.next().catch(() => setRoomOpen(true)); } } : undefined}
+        room={room ? { players: <RoomPlayers room={room} total={board.mainTotal} />, onNext: () => { control.next(room.round).catch(() => setRoomOpen(true)); } } : undefined}
         isToday={isToday} user={user} onAccount={() => { setFinishOpen(false); openAccount(); }}
         onLeaders={loginOn ? () => { setFinishOpen(false); openLeaders(); } : undefined} mini={mini} />
       <ShareModal open={shareOpen} onClose={() => setShareOpen(false)} data={shareData} />

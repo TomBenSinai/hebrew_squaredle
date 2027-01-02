@@ -1,5 +1,6 @@
 {
   "title": "לוח משותף",
+  "private": true,
   "skin": {"name": "mamad"},
   "boards": [
     {"shape": "5x5", "settings": {"min_main": 55, "max_main": 95}},

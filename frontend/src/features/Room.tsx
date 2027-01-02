@@ -104,6 +104,7 @@ const WHY: Record<string, string> = {
   too_many: "יותר מדי ניסיונות. נסו שוב בעוד כמה דקות.",
   rooms_off: "הלוחות המשותפים סגורים כרגע.",
   login_required: "כדי לפתוח לוח משותף צריך להתחבר.",
+  no_boards: "הלוח הבא עוד לא מוכן. נסו שוב בעוד רגע.",
   session_ended: "ההתחברות שלכם הסתיימה. רעננו את הדף והתחברו שוב.",
 };
 const reason = (e: unknown) => (e instanceof ApiError && e.detail && WHY[e.detail]) || "אין חיבור לשרת. נסו שוב בעוד רגע.";
@@ -202,6 +203,8 @@ function Inside({ room, control, open, onClose, total, solved, onWord, onLogin }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { if (!open) { setAsking(null); setError(null); setCopied(false); } }, [open]);
+  // someone else moved on first: the question was about a board that's gone
+  useEffect(() => setAsking(a => (a === "next" ? null : a)), [room.round]);
 
   const invite = async () => {
     const text = inviteText(room.code);
@@ -220,7 +223,7 @@ function Inside({ room, control, open, onClose, total, solved, onWord, onLogin }
     setError(null);
     try { await what(); onClose(); } catch (e) { setError(reason(e)); } finally { setBusy(false); }
   };
-  const next = () => act(control.next);
+  const next = () => act(() => control.next(room.round));
 
   return (
     <div className="roominside">

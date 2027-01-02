@@ -217,7 +217,7 @@ export function restartDevice() {
   location.replace("/");
 }
 
-function sessionEnded(e: unknown): boolean {
+export function sessionEnded(e: unknown): boolean {
   return e instanceof ApiError && e.status === 401 && e.detail === "session_ended";
 }
 
@@ -228,7 +228,7 @@ let ending = false;
  * session expired): what this device holds is that account's, so wipe it rather
  * than let it go up as anonymous. Logging out clears the dead cookie.
  */
-function endSession() {
+export function endSession() {
   if (ending) return;
   ending = true;
   api.auth.logout().catch(() => {}).finally(restartDevice);
