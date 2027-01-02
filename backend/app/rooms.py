@@ -3,12 +3,15 @@
 One player opens a room and gets a five-digit code; the rest type it in. Everyone
 swipes on their own phone, and a word any of them finds is found for all.
 
-  POST /api/rooms                 {name} -> opens a room, and the room
+  POST /api/rooms                 {name} -> opens a room, and the room; logged-in players only
   POST /api/rooms/{code}/join     {name} -> the room; again: comes back, or changes the name
   GET  /api/rooms/{code}?rev=     the room, or just {rev, online} when `rev` is still the latest
   POST /api/rooms/{code}/found    {round, words} -> the room, with them in it
   POST /api/rooms/{code}/next     {round} -> the room on a new board
   POST /api/rooms/{code}/leave
+
+Playing in one needs no login; opening one does (401 login_required). A guest who logs
+in keeps their seat: joining again under the account takes it over, finds and all.
 
 404 no_room, 403 not_in_room (join first), 409 room_full. Clients poll: reception in a
 shelter comes and goes, and a request every few seconds survives that where a held
@@ -23,13 +26,13 @@ from __future__ import annotations
 
 import unicodedata
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Request
 from pydantic import BaseModel, Field
 
 from . import config
 from .auth import RateLimit
 from .boards import get_day, room_boards
-from .deps import current_player, rooms
+from .deps import anon_player, current_player, current_user, rooms
 from .room_repo import NoRoom, NotInRoom, RoomFull
 
 MAX_NAME = 20
@@ -93,7 +96,10 @@ def _ask(fn, *args):
 
 
 @router.post("")
-def create(body: NameIn, request: Request, player: str = Depends(current_player)):
+def create(body: NameIn, request: Request, player: str = Depends(current_player),
+           user: dict | None = Depends(current_user)):
+    if user is None:
+        raise HTTPException(401, "login_required")
     name = _name(body.name)
     if not create_limit.hit(_address(request)):
         raise HTTPException(429, "too_many")
@@ -101,12 +107,15 @@ def create(body: NameIn, request: Request, player: str = Depends(current_player)
 
 
 @router.post("/{code}/join")
-def join(body: NameIn, request: Request, code: str = Code, player: str = Depends(current_player)):
+def join(body: NameIn, request: Request, code: str = Code, player: str = Depends(current_player),
+         user: dict | None = Depends(current_user), x_player_id: str | None = Header(default=None)):
     name = _name(body.name)
+    # logged in: this browser may have been in the room before, as a guest
+    guest = anon_player(x_player_id) if user and x_player_id else None
     if guess_limit.full(_address(request)):
         raise HTTPException(429, "too_many")
     try:
-        return _ask(rooms().join, code, player, name)
+        return _ask(rooms().join, code, player, name, guest)
     except HTTPException as e:
         if e.status_code == 404:
             guess_limit.hit(_address(request))

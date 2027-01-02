@@ -101,10 +101,13 @@ class RoomRepo:
             self._enter(db, code, player, name)
             return self._view(db, code, player)
 
-    def join(self, code: str, player: str, name: str) -> dict:
-        """`player` enters, comes back, or changes their name."""
+    def join(self, code: str, player: str, name: str, guest: str | None = None) -> dict:
+        """`player` enters, comes back, or changes their name. `guest`: the id they
+        had before logging in; a seat under it, and its finds, become theirs."""
         with self._tx() as db:
             self._room(db, code)
+            if guest:
+                self._take_over(db, code, guest, player)
             self._enter(db, code, player, name)
             return self._view(db, code, player)
 
@@ -215,6 +218,19 @@ class RoomRepo:
                        (code, pid, player, name, self.now()))
         self._bump(db, code)
 
+    @staticmethod
+    def _take_over(db, code: str, guest: str, player: str) -> None:
+        pid = lambda who: next((r["pid"] for r in db.execute(
+            "SELECT pid FROM room_players WHERE code = ? AND player_id = ?", (code, who))), None)
+        old, mine = pid(guest), pid(player)
+        if old is None:
+            return
+        if mine is None:
+            db.execute("UPDATE room_players SET player_id = ? WHERE code = ? AND pid = ?", (player, code, old))
+        else:                                    # in the room from another device too: one seat of the two
+            db.execute("UPDATE room_found SET pid = ? WHERE code = ? AND pid = ?", (mine, code, old))
+            db.execute("DELETE FROM room_players WHERE code = ? AND pid = ?", (code, old))
+
     def _bump(self, db, code: str) -> None:
         db.execute("UPDATE rooms SET rev = rev + 1, touched = ? WHERE code = ?", (self.now(), code))
 
@@ -245,13 +261,17 @@ class RoomRepo:
         found = db.execute("SELECT word, cat, pid FROM room_found WHERE code = ? AND round = ? ORDER BY id",
                            (code, room["round"])).fetchall()
         count = lambda pid, cat: sum(1 for f in found if f["pid"] == pid and f["cat"] == cat)
+        # on all the room's boards together, this one included
+        ever = {r["pid"]: r["n"] for r in db.execute(
+            "SELECT pid, count(*) AS n FROM room_found WHERE code = ? GROUP BY pid", (code,))}
         players = db.execute("SELECT pid, name, here, player_id FROM room_players WHERE code = ? ORDER BY pid",
                              (code,)).fetchall()
         return {
             "code": code, "rev": room["rev"], "round": room["round"], "board": room["board"],
             "me": next((p["pid"] for p in players if p["player_id"] == player), None),
             "players": [{"id": p["pid"], "name": p["name"], "here": bool(p["here"]),
-                         "main": count(p["pid"], "main"), "bonus": count(p["pid"], "bonus")} for p in players],
+                         "main": count(p["pid"], "main"), "bonus": count(p["pid"], "bonus"),
+                         "ever": ever.get(p["pid"], 0)} for p in players],
             "online": self._online(db, code),
             "found": [{"w": f["word"], "cat": f["cat"], "by": f["pid"]} for f in found],
         }

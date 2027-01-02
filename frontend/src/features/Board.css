@@ -39,3 +39,40 @@
 @keyframes wave {
   40% { transform: translateY(-14%) scale(1.08); background: var(--amber-fill); color: #111111; opacity: 1; }
 }
+
+/* Someone else in the room found a word: its letters light up in their colour, one
+   after another along the line, and a tag says who. Over in two seconds or so, and
+   it never takes the touch: swiping goes on through it.
+   --letter, --stay: hooks/useTheirFinds.ts. --k: the letter's place in the word. */
+.tile.their { z-index: 1; animation: their var(--stay) var(--ease-out) both; animation-delay: calc(var(--k) * var(--letter)); }
+@keyframes their {
+  8% { transform: scale(1.1); background: var(--their); color: #FFFFFF; opacity: 1; }
+  18%, 78% { transform: none; background: var(--their); color: #FFFFFF; opacity: 1; }
+}
+.tile.their .hint { opacity: 0; }
+.trace.their polyline {
+  stroke: var(--their); stroke-opacity: .6; stroke-dasharray: 1; stroke-dashoffset: 1;
+  animation: theirline calc(var(--n) * var(--letter)) linear 60ms forwards,
+             theirgone .3s ease-in calc(var(--n) * var(--letter) + var(--stay) * .78) forwards;
+}
+@keyframes theirline { to { stroke-dashoffset: 0; } }
+@keyframes theirgone { to { opacity: 0; } }
+.theirtag { position: absolute; z-index: 2; pointer-events: none; max-width: 96%; transform: translate(-50%, -80%); }
+.theirtag > span {
+  display: flex; align-items: center; gap: 7px;
+  padding-block: 5px; padding-inline: 6px 12px; border-radius: 999px;
+  background: var(--paper); color: var(--ink);
+  box-shadow: 0 0 0 2px var(--their), 0 8px 20px -6px rgba(0, 0, 0, .45);
+  font-size: 1rem; line-height: 1.3; white-space: nowrap;
+  transform-origin: 50% 100%;
+  animation: theirtag .34s var(--ease-out) both,
+             theirgone .3s ease-in calc(var(--n) * var(--letter) + var(--stay) * .78) forwards;
+}
+.theirtag bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.theirtag b { flex: none; font-family: var(--display); font-weight: 700; font-size: 1.1rem; }
+@keyframes theirtag { from { opacity: 0; transform: translateY(10px) scale(.7); } }
+@media (prefers-reduced-motion: reduce) {
+  /* global.css stops all movement: lit, still, and gone when its time is up */
+  .tile.their { background: var(--their); color: #FFFFFF; opacity: 1; }
+  .trace.their polyline { stroke-dashoffset: 0; }
+}

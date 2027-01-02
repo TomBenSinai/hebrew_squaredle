@@ -9,12 +9,17 @@
   font-size: .98rem; line-height: 1.5;
 }
 .roomstrip .roomlast b { font-size: 1rem; font-weight: 700; }
-.roomnews { animation: roomnews .4s var(--ease-out) both; display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+/* a long name gives way, the word never does */
+.roomnews { animation: roomnews .4s var(--ease-out) both; display: flex; white-space: pre; }
+.roomnews bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.roomnews b { flex: none; align-self: center; }
 @keyframes roomnews { from { opacity: 0; transform: translateY(8px); } }
 .roomfaces { flex: none; display: flex; align-items: center; }
 /* overlapped, each ringed in the strip's own blue */
 .roomfaces .avatar { box-shadow: 0 0 0 2px #0038B8; }
-.roomfaces .avatar + .avatar { margin-inline-start: -5px; }
+.roomfaces > span + span:not(.roommore) { margin-inline-start: -5px; }
+.roomhop { animation: roomhop .6s var(--ease-out) both; }
+@keyframes roomhop { 35% { transform: translateY(-6px) scale(1.2); } }
 .roommore { margin-inline-start: 5px; font-size: .85rem; font-weight: 700; }
 
 /* --- the way in -------------------------------------------------------------- */
@@ -43,6 +48,14 @@
 .roomor::before, .roomor::after { content: ""; flex: 1; border-top: 1.5px solid var(--line); }
 .roomnew { padding-block: 11px; font-size: 1.05rem; }
 
+.roomlogin { display: grid; gap: 6px; }
+.roomlogin .mamadfine { margin: 0; }
+.roomtip {
+  display: flex; align-items: center; gap: 12px; margin: 0; padding: 10px 14px;
+  border: 1.5px solid var(--line); border-radius: 10px; text-align: start; font-size: .98rem; line-height: 1.4;
+}
+.roomtip .linkish { flex: none; padding-block: 8px; font-weight: 700; }
+
 /* --- inside ------------------------------------------------------------------ */
 .roominside { display: grid; gap: 16px; padding-top: 14px; }
 .roombig { display: grid; justify-items: center; gap: 6px; padding: 14px 14px 16px; border-radius: 10px; background: var(--cobalt-soft); }
@@ -53,9 +66,34 @@
 }
 .roombig .btn { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; padding: 10px 20px; }
 .roombig .btn svg { width: 18px; height: 18px; }
-.roomlist { list-style: none; margin: 0; padding: 0; text-align: start; }
-.roomlist li { display: flex; align-items: center; gap: 10px; padding-block: 8px; }
-.roomlist li + li { border-top: 1px solid var(--line); }
+.roomstats { text-align: start; }
+.roomsum { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin: 0; }
+.roomsum b { font-family: var(--display); font-weight: 700; font-size: 1.1rem; }
+.roomsum > span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.roomsum .roombonus { margin-inline-start: 8px; }
+/* each one's share, in the colour of their face; what's left is the empty end */
+.roomshare { display: flex; gap: 2px; height: 10px; margin: 8px 0 6px; border-radius: 5px; overflow: hidden; }
+.roomshare > * { flex: 0 1 0; min-width: 0; background: var(--line); transition: flex-grow .5s var(--ease-out); }
+.roomshare > span { min-width: 4px; background: oklch(.6 .12 var(--hue)); }
+.roomlist { list-style: none; margin: 0; padding: 0; }
+.roomlist > li + li { border-top: 1px solid var(--line); }
+.roomrow {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 0;
+  border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer;
+}
+.roomrow:disabled { cursor: default; }
+.roomrow:focus-visible { outline: 3px solid var(--cobalt); outline-offset: -3px; border-radius: 8px; }
+.roomchev { flex: none; color: var(--muted); transition: transform .2s var(--ease-out); }
+.roomrow[aria-expanded="true"] .roomchev { transform: rotate(180deg); }
+.roomrow:disabled .roomchev { visibility: hidden; }
+.roomwords { padding: 0 40px 12px 0; animation: roomnews .24s var(--ease-out) both; }
+.roomwords ul { display: flex; flex-wrap: wrap; gap: 2px 14px; list-style: none; margin: 0; padding: 0; font-size: 1.08rem; }
+.roomwords li, .roomwords li button { line-height: 1.7; }
+.roomwords li button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.roomwords li button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.roomwords .bonus { color: var(--amber); }
+.roomwords p { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 6px 0 0; color: var(--muted); font-size: .95rem; }
+.roomwords p b { color: var(--ink); font-weight: 600; }
 .roomlist .away .avatar { opacity: .45; }
 .roomwho { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; font-size: 1.05rem; font-weight: 600; }
 .roomwho bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -70,7 +108,7 @@
 .roomask p { margin: 0 0 10px; line-height: 1.45; }
 
 /* the finish card's list: a few rows, then it scrolls */
-.finishroom { max-height: 200px; margin-top: 14px; overflow-y: auto; }
+.finishroom { max-height: min(300px, 38vh); margin-top: 14px; overflow-y: auto; }
 
 /* in the list of shelter boards, the way in */
 .mamadroom {

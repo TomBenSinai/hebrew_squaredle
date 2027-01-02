@@ -87,14 +87,23 @@ the name takes the player off the list.
 
 Everyone in the shelter on one board, each on their own phone. Someone opens a room
 (לוח משותף, in the welcome card and in the לוחות ממ"ד card) and gets a 5-digit code;
-the others type it, with a name, or open the invitation link (`/?room=12345`). No login.
+the others type it, with a name, or open the invitation link (`/?room=12345`). Opening one takes an
+account; joining with a code doesn't, and the card recommends one: a guest who logs in
+keeps their place and words, and can go on from any device.
 
-- A word anyone finds counts for all of them, within about 3 seconds. The strip under the
-  header shows the code, the last word someone else found, and who is here. The word list
-  has a small picture of the finder beside each word that isn't yours.
+- A word anyone finds counts for all of them, within about 2 seconds. It plays on everyone
+  else's board: the letters light up one after another in the finder's colour, with a tag
+  of their name and the word. Swiping goes on through it; of a pile that came at once
+  (back from a screen that was off) only the last ones play.
+- The strip under the header shows the code, the last word someone else found, and who is
+  here. The word list has a small picture of the finder beside each word that isn't yours,
+  and a word's definition card says who found it.
+- The room's card (tap the strip) has מי מצא מה: each player's share of the board, their
+  count, and, under their name, every word they found, their longest one, and their count
+  over all the room's boards.
 - With no reception the game goes on: words found wait on the device and are sent when
   it's back.
-- Solving the board shows who found how much. לוח חדש לכולם moves the whole room to
+- Solving the board shows the same list. לוח חדש לכולם moves the whole room to
   another board; before the board is solved it asks first.
 - A reload comes back to the room. Leaving keeps the words found; the code lets you back in.
 - Up to 30 players. It's outside the leaderboard, the streaks and the player's own

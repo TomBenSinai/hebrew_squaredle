@@ -14,18 +14,21 @@ interface Props {
   starts?: number;
   /** main words left that pass through here (bottom corner); hidden when undefined or 0 */
   uses?: number;
+  /** in a word someone else in the room just found: which letter of it (Board.css lights them in turn) */
+  their?: number;
   ref?: Ref<HTMLDivElement>;
 }
 
 /** One letter on the board, placed on the board's CSS grid. */
-export function Tile({ letter, row, col, state = "idle", dead, starts, uses, ref }: Props) {
+export function Tile({ letter, row, col, state = "idle", dead, starts, uses, their, ref }: Props) {
   const cls = ["tile",
     state === "on" && "on",
     (state === "show" || state === "show-bonus") && "show",
     state === "show-bonus" && "bonus",
+    their !== undefined && state !== "on" && "their",
     dead && "dead"].filter(Boolean).join(" ");
   return (
-    <div ref={ref} className={cls} style={{ gridRow: row + 1, gridColumn: col + 1, "--w": row + col } as CSSProperties} aria-label={"האות " + letter}>
+    <div ref={ref} className={cls} style={{ gridRow: row + 1, gridColumn: col + 1, "--w": row + col, ...(their !== undefined ? { "--k": their } : {}) } as CSSProperties} aria-label={"האות " + letter}>
       {letter}
       {/* keyed by the count, so it pops again each time it drops */}
       {!!starts && <span key={`s${starts}`} className="hint starts" aria-hidden="true">{starts}</span>}

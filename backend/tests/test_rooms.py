@@ -20,9 +20,12 @@ class TestRooms(Base):
         super().setUp()
         rooms_api.create_limit.reset()
         rooms_api.guess_limit.reset()
+        # A is logged in, so they can open rooms; B and C are guests
+        self.account = self.client()
+        self.email_login(self.account, "a@example.com")
 
     def call(self, who, method, path="", body=None, status=200, c=None):
-        r = (c or self.client()).request(method, f"/api/rooms{path}", json=body, headers={"X-Player-Id": who})
+        r = (c or (self.account if who == ANON_A else self.client())).request(method, f"/api/rooms{path}", json=body, headers={"X-Player-Id": who})
         self.assertEqual(r.status_code, status, r.text)
         return r.json()
 
@@ -150,24 +153,57 @@ class TestRooms(Base):
             self.assertEqual(self.join(room["code"])["online"], [2])
         with mock.patch.object(room_repo.RoomRepo, "now", staticmethod(lambda: now + 60 + room_repo.ROOM_TTL + 1)):
             self.assertEqual(self.join(room["code"], status=404)["detail"], "no_room")
-            self.open(ANON_C)
+            self.open()
             from app import deps
             with deps.rooms()._tx() as db:
                 self.assertEqual(db.execute("SELECT COUNT(*) FROM room_players").fetchone()[0], 1)
 
-    def test_login_keeps_the_place_and_deleting_the_account_drops_the_name(self):
-        c = self.client()
-        room = self.call(ANON_A, "POST", "", {"name": "דנה"}, c=c)
-        word = self.words(room, 1)
-        self.send(room, ANON_A, word)
-        self.email_login(c, "dana@example.com")
-        c.post("/api/auth/claim", json={}, headers={"X-Player-Id": ANON_A})
-        self.assertEqual(self.call(ANON_A, "GET", f"/{room['code']}", c=c)["me"], 1)
+    def test_opening_a_room_takes_an_account_and_playing_in_it_does_not(self):
+        self.assertEqual(self.call(ANON_B, "POST", "", {"name": "יואב"}, 401)["detail"], "login_required")
+        room = self.open()
         self.join(room["code"])
+        self.send(room, ANON_B, self.words(room, 1))
+        self.assertEqual(self.call(ANON_B, "POST", f"/{room['code']}/next", {"round": 1})["round"], 2)
+
+    def test_a_new_account_keeps_the_guests_place_and_deleting_it_drops_the_name(self):
+        room = self.open()
+        c = self.client()
+        self.call(ANON_B, "POST", f"/{room['code']}/join", {"name": "יואב"}, c=c)
+        word = self.words(room, 1)
+        self.send(room, ANON_B, word)
+        self.email_login(c, "yoav@example.com")
+        c.post("/api/auth/claim", json={}, headers={"X-Player-Id": ANON_B})
+        self.assertEqual(self.call(ANON_B, "GET", f"/{room['code']}", c=c)["me"], 2)
         c.request("DELETE", "/api/auth/me", json={})
-        left = self.call(ANON_B, "GET", f"/{room['code']}")
-        self.assertEqual([p["name"] for p in left["players"]], ["יואב"])
+        left = self.call(ANON_A, "GET", f"/{room['code']}")
+        self.assertEqual([p["name"] for p in left["players"]], ["דנה"])
         self.assertEqual([f["w"] for f in left["found"]], word)
+
+    def test_logging_in_to_an_account_that_was_there_takes_the_guests_place(self):
+        room = self.open()
+        a, b = self.words(room, 2)
+        self.email_login(self.client(), "yoav@example.com")      # made before, elsewhere
+        c = self.client()
+        self.call(ANON_B, "POST", f"/{room['code']}/join", {"name": "יואב"}, c=c)
+        self.call(ANON_B, "POST", f"/{room['code']}/found", {"round": 1, "words": [a]}, c=c)
+        self.email_login(c, "yoav@example.com")
+        self.call(ANON_B, "GET", f"/{room['code']}", status=403, c=c)
+        back = self.call(ANON_B, "POST", f"/{room['code']}/join", {"name": "יואב"}, c=c)
+        self.assertEqual((back["me"], len(back["players"]), back["players"][1]["main"]), (2, 2, 1))
+        # the same account, on a phone that was in the room as another guest: one seat, all the finds
+        d = self.client()
+        self.call(ANON_C, "POST", f"/{room['code']}/join", {"name": "יואב בטלפון"}, c=d)
+        self.call(ANON_C, "POST", f"/{room['code']}/found", {"round": 1, "words": [b]}, c=d)
+        self.email_login(d, "yoav@example.com")
+        both = self.call(ANON_C, "POST", f"/{room['code']}/join", {"name": "יואב"}, c=d)
+        self.assertEqual((both["me"], len(both["players"]), both["players"][1]["main"]), (2, 2, 2))
+
+    def test_counts_over_all_the_rooms_boards(self):
+        room = self.open()
+        self.send(room, ANON_A, self.words(room, 2))
+        room = self.call(ANON_A, "POST", f"/{room['code']}/next", {"round": 1})
+        me = self.send(room, ANON_A, self.words(room, 1))["players"][0]
+        self.assertEqual((me["main"], me["ever"]), (1, 3))
 
     def test_finds_stay_out_of_personal_progress(self):
         room = self.open()

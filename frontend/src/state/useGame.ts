@@ -72,6 +72,9 @@ interface Store {
   save: (p: DayProgress) => void;
 }
 
+/** Whoever found a word on a shared board; null when it was this player, or nobody known. */
+export interface Finder { name: string; hue: number }
+
 /** A board played with others (useRoom.ts): theirs and ours together. */
 export interface SharedGame {
   /** the room and its round: changes with each new board */
@@ -80,8 +83,7 @@ export interface SharedGame {
   /** everything found so far; changes by itself as the others find words */
   progress: DayProgress;
   store: Store;
-  /** the name of whoever found a word; null when it was this player, or nobody known */
-  finder: (by: number | undefined) => string | null;
+  finder: (by: number | undefined) => Finder | null;
 }
 
 /**
@@ -285,7 +287,7 @@ export function useGame(date: string | null, shared: SharedGame | null = null): 
     }
     const prev = progressRef.current.found.find(f => norm(f.w) === key);
     if (prev) {
-      const again = say.again(prev.w, sharedRef.current?.finder(prev.by));
+      const again = say.again(prev.w, sharedRef.current?.finder(prev.by)?.name);
       setToast(prev.cat === "bonus" ? { ...again, kind: "bonus", text: `בונוס · ${again.text}` } : again);
       return;
     }

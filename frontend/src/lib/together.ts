@@ -12,6 +12,29 @@ export const MAX_NAME = 20;
 export const inviteLink = (code: string) => `${window.location.origin}/?room=${code}`;
 export const inviteText = (code: string) => `בואו נשחק ביחד ריבועון! הקוד: ${code}\n${inviteLink(code)}`;
 
+/** A colour for each player in a room, by their number there: neighbours never look alike. */
+const HUES = [240, 20, 140, 310, 50, 195, 350, 275];
+export const roomHue = (id: number) => HUES[(id - 1) % HUES.length];
+
+/**
+ * Logging in leaves the page (Google) or waits for an email. The room card they
+ * left for it, and the code they came with, are kept so the way back leads there.
+ */
+const LOGIN_KEY = "ribuon:room-login";          // {code, at}
+const LOGIN_FOR = 20 * 60_000;                  // an email link is good for 15 minutes
+export function leaveForLogin(code: string | null) {
+  try { localStorage.setItem(LOGIN_KEY, JSON.stringify({ code, at: Date.now() })); } catch { /* private mode etc. */ }
+}
+export function backFromLogin(): { code: string | null } | null {
+  try {
+    const left = JSON.parse(localStorage.getItem(LOGIN_KEY) ?? "null") as { code: string | null; at: number } | null;
+    return left && Date.now() - left.at < LOGIN_FOR ? { code: left.code } : null;
+  } catch { return null; }
+}
+export function forgetLogin() {
+  try { localStorage.removeItem(LOGIN_KEY); } catch { /* private mode etc. */ }
+}
+
 /**
  * The code of the link this page was opened with, if any. Read once, as the
  * module loads, and taken off the address: a reload, or a bookmark, isn't an invitation.

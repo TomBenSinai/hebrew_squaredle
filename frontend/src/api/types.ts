@@ -48,6 +48,8 @@ export interface RoomPlayer {
   /** found on this board */
   main: number;
   bonus: number;
+  /** on all the room's boards together, bonus words too */
+  ever: number;
 }
 
 /** The answer when nothing changed since the `rev` asked with. */

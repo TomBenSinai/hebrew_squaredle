@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
 import type { DayProgress, FoundWord, Room, RoomPoll } from "../api/types";
 import { playerId } from "./progressStore";
+import { roomHue } from "../lib/together";
 import type { SharedGame } from "./useGame";
 
 /**
@@ -12,6 +13,7 @@ import type { SharedGame } from "./useGame";
  */
 
 const EVERY = 2500;
+const TOGETHER = 1500;                          // someone else is here now: their finds should show as they happen
 const SLOWEST = 15_000;
 const ROOM_KEY = "ribuon:room";                 // {code, name}: the room to come back to on a reload
 const NAME_KEY = "ribuon:room-name";            // the last name used, to offer again
@@ -31,6 +33,7 @@ const write = (key: string, value: unknown) => {
 };
 
 export const lastRoomName = () => read<string>(NAME_KEY) ?? "";
+export const keepRoomName = (name: string) => write(NAME_KEY, name);
 
 export interface RoomControl {
   room: Room | null;
@@ -141,7 +144,10 @@ export function useRoom(): RoomControl {
           setTried(true);
           if (again && !fails) tick();
           // out of sight it stops: coming back asks at once
-          else if (document.visibilityState === "visible") timer = setTimeout(tick, Math.min(EVERY * 2 ** fails, SLOWEST));
+          else if (document.visibilityState === "visible") {
+            const r = roomRef.current, every = r?.online.some(id => id !== r.me) ? TOGETHER : EVERY;
+            timer = setTimeout(tick, Math.min(every * 2 ** fails, SLOWEST));
+          }
         }
       }
     };
@@ -207,8 +213,10 @@ export function useRoom(): RoomControl {
   }, [key, me, setWaiting]);
 
   const players = room?.players;
-  const finder = useCallback((by: number | undefined) =>
-    (by === undefined || by === me ? null : players?.find(p => p.id === by)?.name ?? null), [players, me]);
+  const finder = useCallback((by: number | undefined) => {
+    const p = by === undefined || by === me ? undefined : players?.find(p => p.id === by);
+    return p ? { name: p.name, hue: roomHue(p.id) } : null;
+  }, [players, me]);
 
   const board = room?.board;
   const shared = useMemo((): SharedGame | null =>

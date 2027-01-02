@@ -7,12 +7,14 @@ import "./Avatar.css";
  * loaded without a referrer, so Google isn't told which page shows it. A letter
  * sits on a colour picked from the name, so each player keeps their own.
  */
-export function Avatar({ name, picture, size = "sm" }:
-  { name: string; picture?: string | null; size?: "xs" | "sm" | "lg" }) {
+export function Avatar({ name, picture, size = "sm", hue }:
+  { name: string; picture?: string | null; size?: "xs" | "sm" | "lg";
+    /** instead of the name's own colour: on a shared board each player has a different one */
+    hue?: number }) {
   const [broken, setBroken] = useState<string | null>(null);
   const initial = [...name.trim()][0]?.toUpperCase() ?? "?";
   return (
-    <span className={`avatar ${size}`} aria-hidden="true" style={{ "--hue": hueFor(name) } as CSSProperties}>
+    <span className={`avatar ${size}`} aria-hidden="true" style={{ "--hue": hue ?? hueFor(name) } as CSSProperties}>
       {picture && broken !== picture
         ? <img src={picture} alt="" referrerPolicy="no-referrer" loading="lazy" decoding="async"
             onError={() => setBroken(picture)} />

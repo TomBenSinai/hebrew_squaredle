@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Modal, Sheet, SheetBody } from "../components";
 import type { FoundWord, PublicBoard, Reveal } from "../api/types";
+import type { Finder } from "../state/useGame";
 import { norm } from "../lib/hebrew";
 import { groupOf, groupOfLength, groupTitle, leftText, type HintId } from "../lib/scoring";
 import { Avatar } from "./Avatar";
@@ -22,7 +23,7 @@ interface ListProps {
   /** the day's free word, on days that give one: the word given (null: not yet) */
   gift?: GiftOffer;
   /** on a shared board: who found a word (null: this player) */
-  finder?: (by: number | undefined) => string | null;
+  finder?: (by: number | undefined) => Finder | null;
 }
 
 export interface GiftOffer {
@@ -103,7 +104,7 @@ function WordsList({ board, found, fresh, reveals, hintsOpen, az, onToggleSort, 
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => { setPicking(false); setFailed(false); }, [board.date]);
-  const others = new Map(finder ? found.flatMap(f => { const who = finder(f.by); return who ? [[f.w, who]] : []; }) : []);
+  const others = new Map(finder ? found.flatMap((f): [string, Finder][] => { const who = finder(f.by); return who ? [[f.w, who]] : []; }) : []);
   const main = found.filter(f => f.cat === "main").map(f => f.w);
   const bonus = found.filter(f => f.cat === "bonus").map(f => f.w);
   const canSort = hintsOpen.has("sort");
@@ -218,7 +219,7 @@ function WordGroup({ title, entries, left, kind, index, fresh, onWord, gifted, o
     /** set while the player picks the free word: slots become buttons */
     onPick?: (slot: Reveal) => void;
     /** word -> the other player in the room who found it */
-    others: Map<string, string>;
+    others: Map<string, Finder>;
   }) {
   return (
     <div className={"wgroup" + (kind ? " " + kind : "")} style={{ "--i": index } as CSSProperties}>
@@ -228,7 +229,7 @@ function WordGroup({ title, entries, left, kind, index, fresh, onWord, gifted, o
           {entries.map((e, i) => ("word" in e
             ? <button key={e.word} type="button" className={"w" + (e.word === fresh ? " fresh" : "")}
                 title="הגדרה" onClick={() => onWord(e.word)}>
-                {others.has(e.word) && <span className="wby" title={others.get(e.word)}><Avatar name={others.get(e.word)!} size="xs" /></span>}
+                {others.has(e.word) && <span className="wby" title={others.get(e.word)!.name}><Avatar {...others.get(e.word)!} size="xs" /></span>}
                 {e.word}{e.word === gifted && <GeltIcon className="wcoin" label="דמי חנוכה" />}
               </button>
             : <Slot key={`slot${i}`} reveal={e.slot} onPick={onPick} />))}
