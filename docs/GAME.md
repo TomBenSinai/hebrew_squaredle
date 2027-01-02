@@ -104,7 +104,7 @@ keeps their place and words, and can go on from any device.
 - With no reception the game goes on: words found wait on the device and are sent when
   it's back.
 - Solving the board shows the same list. לוח חדש לכולם moves the whole room to
-  another board; before the board is solved it asks first.
+  a new board, made live for them; before the board is solved it asks first.
 - A reload comes back to the room. Leaving keeps the words found; the code lets you back in.
 - Up to 30 players. It's outside the leaderboard, the streaks and the player's own
   progress. A room closes after a week with nobody playing in it.

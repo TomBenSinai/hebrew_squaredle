@@ -1,6 +1,7 @@
 /**
  * A shared board: everyone in the room plays the same one (backend/app/rooms.py).
- * Its board is "together-<n>", from the pack of that name in backend/app/boards.py.
+ * Its board is "together-x...", made for it (backend/app/make_boards.py), or "together-<n>",
+ * a stored one.
  */
 export const isTogether = (id: string) => id.startsWith("together-");
 

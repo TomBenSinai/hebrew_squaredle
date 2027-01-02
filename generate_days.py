@@ -200,29 +200,42 @@ def secret_salt(boards: Path, mini: bool = False) -> str:
 PACK_TRIES = 60
 
 
-def _make_pack_board(job):
-    """Board `n` of a pack, made again until it keeps to the bonus cap and no main
-    word starts with one of the theme's `avoid` stems."""
-    name, n, out = job
-    raw = json.loads((HERE / "themes" / f"{name}.json").read_text(encoding="utf-8"))
-    spec = raw["boards"][n - 1]
-    s = settings_for(resolve_shape(spec["shape"], load_shapes()), _lex,
+def load_pack(name: str) -> dict:
+    return json.loads((HERE / "themes" / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def pack_board(name: str, raw: dict, spec: dict, lex: Lexicon, board_id: str, seeds) -> tuple[Board | None, int]:
+    """A board for `spec`, one of the pack's `boards`, from the first of `seeds` that
+    keeps to the bonus cap with no main word starting with one of the theme's `avoid`
+    stems; and how many it took. (Also how the server makes rooms' boards as they play:
+    backend/app/make_boards.py.)"""
+    s = settings_for(resolve_shape(spec["shape"], load_shapes()), lex,
                      **{**raw.get("settings", {}), **spec.get("settings", {})})
     if spec.get("required"):                         # without any, a board with no theme words
         s = replace(s, theme=replace(load_theme(name), required=tuple(spec["required"])))
     avoid = tuple(normalize(w) for w in raw.get("avoid", ()))
-    for t in range(PACK_TRIES):
-        seed = int.from_bytes(hashlib.sha256(f"{SALT}:{name}:{n}:{t}".encode()).digest()[:8], "big")
+    t = 0
+    for t, seed in enumerate(seeds, 1):
         try:
-            board = generate(seed, _lex, s, f"{name}-{n}")
+            board = generate(seed, lex, s, board_id)
         except RuntimeError:
             continue
         # `relax` may have let the bonus words flood the board: that isn't worth keeping
         flooded = len(board.bonus) > s.max_bonus_ratio * len(board.main)
         if not flooded and not any(normalize(w).startswith(avoid) for w in board.main):
-            save_board(board, out)
-            return n, board, t + 1
-    return n, None, PACK_TRIES
+            return board, t
+    return None, t
+
+
+def _make_pack_board(job):
+    name, n, out = job
+    raw = load_pack(name)
+    seeds = (int.from_bytes(hashlib.sha256(f"{SALT}:{name}:{n}:{t}".encode()).digest()[:8], "big")
+             for t in range(PACK_TRIES))
+    board, tries = pack_board(name, raw, raw["boards"][n - 1], _lex, f"{name}-{n}", seeds)
+    if board:
+        save_board(board, out)
+    return n, board, tries
 
 
 def make_pack(name: str, data: str, force: bool, workers: int | None) -> None:

@@ -17,8 +17,9 @@ in keeps their seat: joining again under the account takes it over, finds and al
 shelter comes and goes, and a request every few seconds survives that where a held
 connection doesn't.
 
-The boards are "together-<n>" (generate_days.py --pack together). Like the shelter
-boards they belong to no day and never reach the leaderboard, and a room's finds stay
+The boards are made while they play (make_boards.py), so no two rooms share one and none
+comes back; "together-<n>" (generate_days.py --pack together) are there for when none is
+ready. Like the shelter boards they belong to no day and never reach the leaderboard, and a room's finds stay
 in the room: no one's own progress changes.
 """
 
@@ -33,6 +34,7 @@ from . import config
 from .auth import RateLimit
 from .boards import get_day, room_boards
 from .deps import anon_player, current_player, current_user, rooms
+from .make_boards import stock
 from .room_repo import NoRoom, NotInRoom, RoomFull
 
 MAX_NAME = 20
@@ -41,6 +43,9 @@ MAX_NAME = 20
 # only wrong codes count towards `guess_limit`, so joining never uses it up.
 create_limit = RateLimit(60, 3600)
 guess_limit = RateLimit(60, 3600)
+# by room: past it a room still moves on, to stored boards. Nobody plays this many, and
+# each live one costs the server work.
+live_limit = RateLimit(40, 3600)
 
 
 def rooms_on() -> bool:
@@ -103,7 +108,9 @@ def create(body: NameIn, request: Request, player: str = Depends(current_player)
     name = _name(body.name)
     if not create_limit.hit(_address(request)):
         raise HTTPException(429, "too_many")
-    return rooms().create(player, name, room_boards())
+    room = rooms().create(player, name, room_boards())
+    stock.top_up(rooms())
+    return room
 
 
 @router.post("/{code}/join")
@@ -137,7 +144,10 @@ def found(body: FoundIn, code: str = Code, player: str = Depends(current_player)
 
 @router.post("/{code}/next")
 def next_board(body: RoundIn, code: str = Code, player: str = Depends(current_player)):
-    return _ask(rooms().next_board, code, player, body.round, room_boards())
+    _ask(rooms().board, code, player)                # in the room, before it counts
+    room = _ask(rooms().next_board, code, player, body.round, room_boards(), live_limit.hit(code))
+    stock.top_up(rooms())
+    return room
 
 
 @router.post("/{code}/leave")

@@ -17,7 +17,7 @@ from pathlib import Path
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS rooms (
     code       TEXT PRIMARY KEY,
-    board      TEXT NOT NULL,                -- the board's id, "together-<n>"
+    board      TEXT NOT NULL,                -- the board's id, "together-..."
     round      INTEGER NOT NULL DEFAULT 1,   -- goes up with each new board
     rev        INTEGER NOT NULL DEFAULT 1,   -- goes up with any change players should see
     played     TEXT NOT NULL,                -- JSON: every board the room had
@@ -44,6 +44,13 @@ CREATE TABLE IF NOT EXISTS room_found (
     pid        INTEGER NOT NULL,             -- whoever was first
     UNIQUE (code, round, word)
 );
+CREATE TABLE IF NOT EXISTS live_boards (
+    id         TEXT PRIMARY KEY,             -- "together-x...", the board's id (make_boards.py)
+    shape      TEXT NOT NULL,
+    code       TEXT,                         -- the room it went to; NULL: ready for the next that asks
+    board      TEXT NOT NULL                 -- JSON, as Board.to_json
+);
+CREATE INDEX IF NOT EXISTS live_boards_code ON live_boards(code);
 """
 
 MAX_PLAYERS = 30
@@ -90,12 +97,13 @@ class RoomRepo:
     # --- coming and going -----------------------------------------------------
 
     def create(self, player: str, name: str, boards: list[str]) -> dict:
-        """A new room on one of `boards`, with `player` in it."""
+        """A new room with `player` in it, on a board made for it, or if none is ready
+        on one of `boards`."""
         with self._tx() as db:
             self._purge(db)
             taken = {r["code"] for r in db.execute("SELECT code FROM rooms")}
             code = next(c for c in iter(lambda: str(random.choice(CODES)), None) if c not in taken)
-            board = self._pick(db, boards, [], [player])
+            board = self._take_live(db, code) or self._pick(db, boards, [], [player])
             db.execute("INSERT INTO rooms (code, board, played, touched) VALUES (?, ?, ?, ?)",
                        (code, board, json.dumps([board]), self.now()))
             self._enter(db, code, player, name)
@@ -154,19 +162,38 @@ class RoomRepo:
                     self._bump(db, code)
             return self._view(db, code, player)
 
-    def next_board(self, code: str, player: str, round_: int, boards: list[str]) -> dict:
+    def next_board(self, code: str, player: str, round_: int, boards: list[str], live: bool = True) -> dict:
         """A new board for everyone. Two players asking at once get one: only the
-        first still names the current round."""
+        first still names the current round. `live` false: one of `boards`, even if
+        there's a new one ready."""
         with self._tx() as db:
             room = self._room(db, code)
             self._member(db, code, player)
             if room["round"] == round_:
                 played = json.loads(room["played"])
-                board = self._pick(db, boards, played, self._here(db, code))
+                board = ((self._take_live(db, code, room["board"]) if live else None)
+                         or self._pick(db, boards, played, self._here(db, code)))
                 db.execute("UPDATE rooms SET board = ?, round = round + 1, played = ? WHERE code = ?",
                            (board, json.dumps([*played, board]), code))
                 self._bump(db, code)
             return self._view(db, code, player)
+
+    # --- boards made live -----------------------------------------------------
+
+    def stock(self) -> int:
+        """How many are ready for a room to take."""
+        with self._tx() as db:
+            return db.execute("SELECT count(*) FROM live_boards WHERE code IS NULL").fetchone()[0]
+
+    def add_stock(self, board: dict) -> None:
+        with self._tx() as db:
+            db.execute("INSERT INTO live_boards (id, shape, board) VALUES (?, ?, ?)",
+                       (board["date"], "/".join(board["shape"]["mask"]), json.dumps(board, ensure_ascii=False)))
+
+    def live_board(self, board_id: str) -> dict | None:
+        with self._tx() as db:
+            row = db.execute("SELECT board FROM live_boards WHERE id = ?", (board_id,)).fetchone()
+            return json.loads(row["board"]) if row else None
 
     # --- accounts -------------------------------------------------------------
 
@@ -185,7 +212,7 @@ class RoomRepo:
 
     def _purge(self, db) -> None:
         old = self.now() - ROOM_TTL
-        for table in ("room_players", "room_found"):
+        for table in ("room_players", "room_found", "live_boards"):
             db.execute(f"DELETE FROM {table} WHERE code IN (SELECT code FROM rooms WHERE touched < ?)", (old,))
         db.execute("DELETE FROM rooms WHERE touched < ?", (old,))
 
@@ -241,6 +268,17 @@ class RoomRepo:
     def _online(self, db, code: str) -> list[int]:
         return [r["pid"] for r in db.execute("SELECT pid FROM room_players WHERE code = ? AND here AND seen > ? ORDER BY pid",
                                              (code, self.now() - ONLINE))]
+
+    @staticmethod
+    def _take_live(db, code: str, last: str | None = None) -> str | None:
+        """One of the ready boards, now this room's: of another shape than `last`, the
+        board they just played, if there is one."""
+        row = db.execute("SELECT id FROM live_boards WHERE code IS NULL "
+                         "ORDER BY shape IS (SELECT shape FROM live_boards WHERE id = ?), rowid LIMIT 1", (last,)).fetchone()
+        if row is None:
+            return None
+        db.execute("UPDATE live_boards SET code = ? WHERE id = ?", (code, row["id"]))
+        return row["id"]
 
     @staticmethod
     def _pick(db, boards: list[str], played: list[str], players: list[str]) -> str:

@@ -34,7 +34,7 @@
 A board's {date} is a date, or "mini-<date>" for ריבועוני, the small board only
 logged-in players get (401 login_required otherwise); only today's is offered,
 but a past one still takes the progress saved late. "mamad-<n>" is a shelter board:
-open to everyone, on no day, never ranked. So is "together-<n>", a room's board.
+open to everyone, on no day, never ranked. So is "together-...", a room's board.
 
 Progress is the logged-in user's when the request carries a session cookie,
 else the anonymous X-Player-Id's.
@@ -42,6 +42,7 @@ else the anonymous X-Player-Id's.
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -50,11 +51,20 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from wordgame import normalize
 
-from . import admin, auth, config, geo, leaderboard, milog, rooms
+from . import admin, auth, config, geo, leaderboard, make_boards, milog, rooms
 from .boards import Day, all_dates, load_day, mamad_boards, mini_today, playable_dates
 from .deps import current_player, current_user, day, player_key, repo
+from .deps import rooms as room_repo
 
-app = FastAPI(title="Ribuon API")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    if rooms.rooms_on():
+        make_boards.stock.top_up(room_repo())        # ready before the first room asks
+    yield
+
+
+app = FastAPI(title="Ribuon API", lifespan=lifespan)
 if config.CORS_ORIGINS:
     app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS,
                        allow_methods=["*"], allow_headers=["*"])

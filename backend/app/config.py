@@ -20,10 +20,13 @@ MAMAD_ON = (os.environ.get("RIBUON_MAMAD") or "1") != "0"
 # RIBUON_ROOMS=0 takes shared boards off the site.
 TOGETHER_DIR = Path(os.environ.get("RIBUON_TOGETHER_BOARDS", REPO_ROOT / "boards" / "together"))
 ROOMS_ON = (os.environ.get("RIBUON_ROOMS") or "1") != "0"
+# new boards for the rooms made as they play (make_boards.py). RIBUON_LIVE_BOARDS=0:
+# only the stored ones above.
+LIVE_BOARDS = (os.environ.get("RIBUON_LIVE_BOARDS") or "1") != "0"
 SHAPES_FILE = REPO_ROOT / "shapes.json"
 # themes/*.json: a theme may name a "skin", the look the game puts on for its days
 THEMES_DIR = REPO_ROOT / "themes"
-# the word lists (build_wordlists.py); the game itself only reads the boards
+# the word lists (build_wordlists.py); only making boards for rooms reads them
 WORDS_DIR = REPO_ROOT / "data"
 DB_PATH = Path(os.environ.get("RIBUON_DB", REPO_ROOT / "backend" / "ribuon.db"))
 CORS_ORIGINS = [o for o in os.environ.get("RIBUON_CORS", "").split(",") if o]

@@ -66,6 +66,8 @@ _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 # (rooms.py): they belong to no day, so they're open to everyone at any time and
 # never reach the leaderboard (Day.on_its_day is false)
 _PACK = re.compile(r"(mamad|together)-([1-9]\d?)")
+# a room's board made while they play (make_boards.py), kept in the database
+_LIVE = re.compile(r"together-x[0-9a-f]{12}")
 
 
 def is_mini(board_id: str) -> bool:
@@ -73,7 +75,10 @@ def is_mini(board_id: str) -> bool:
 
 
 def in_pack(board_id: str) -> tuple[str, int] | None:
-    """("mamad", 3) for "mamad-3"; None for a board that has a date."""
+    """("mamad", 3) for "mamad-3", and ("together", 0) for one made live, which has no
+    number; None for a board that has a date."""
+    if _LIVE.fullmatch(board_id):
+        return "together", 0
     m = _PACK.fullmatch(board_id)
     return (m[1], int(m[2])) if m else None
 
@@ -92,7 +97,7 @@ def mamad_boards() -> list["Day"]:
 
 
 def room_boards() -> list[str]:
-    """Every board a room can get, by id."""
+    """The stored boards a room can get, by id: when none made live is ready."""
     return _pack_ids("together")
 
 
@@ -123,6 +128,15 @@ def _read_skin(path: Path, mtime: float) -> dict | None:
 @lru_cache(maxsize=512)
 def _load(path: Path, mtime: float, mini: bool) -> "Day":
     return Day(Board.from_json(json.loads(path.read_text(encoding="utf-8"))), mini)
+
+
+@lru_cache(maxsize=256)
+def _load_live(board_id: str) -> "Day":
+    from .deps import rooms                      # here, since deps imports this module
+    raw = rooms().live_board(board_id)
+    if raw is None:
+        raise BoardNotFound(board_id)
+    return Day(Board.from_json(raw))
 
 
 def all_dates() -> list[str]:
@@ -160,6 +174,8 @@ def get_day(board_id: str) -> "Day":
         if not _DATE.fullmatch(date) or date > config.today() or not path.exists():
             raise BoardNotFound(board_id)
         return _load(path, path.stat().st_mtime, True)
+    if _LIVE.fullmatch(board_id):
+        return _load_live(board_id)
     pack = in_pack(board_id)
     if pack:
         path = _pack_dir(pack[0]) / f"{pack[1]}.json"

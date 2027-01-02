@@ -29,7 +29,7 @@ export interface Room {
   rev: number;
   /** 1 and on: the room's boards, one after another */
   round: number;
-  /** the board's id, "together-<n>" */
+  /** the board's id, "together-..." */
   board: string;
   /** which of `players` is this one */
   me: number | null;
