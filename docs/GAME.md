@@ -83,6 +83,23 @@ Everyone else still sees the place they would have, as a dashed "כאן היית
 into the list where they'd rank, and a button to log in or add their name. Clearing
 the name takes the player off the list.
 
+## A shared board
+
+Everyone in the shelter on one board, each on their own phone. Someone opens a room
+(לוח משותף, in the welcome card and in the לוחות ממ"ד card) and gets a 5-digit code;
+the others type it, with a name, or open the invitation link (`/?room=12345`). No login.
+
+- A word anyone finds counts for all of them, within about 3 seconds. The strip under the
+  header shows the code, the last word someone else found, and who is here. The word list
+  has a small picture of the finder beside each word that isn't yours.
+- With no reception the game goes on: words found wait on the device and are sent when
+  it's back.
+- Solving the board shows who found how much. לוח חדש לכולם moves the whole room to
+  another board; before the board is solved it asks first.
+- A reload comes back to the room. Leaving keeps the words found; the code lets you back in.
+- Up to 30 players. It's outside the leaderboard, the streaks and the player's own
+  progress. A room closes after a week with nobody playing in it.
+
 ## How everyone did
 
 A small globe rides the progress bar at the average progress of everyone who played

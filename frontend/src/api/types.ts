@@ -18,7 +18,40 @@ export interface DaysResponse {
   mini?: string | null;
   /** the shelter boards ("mamad-<n>"), in order; empty when they're off (missing from older APIs) */
   mamad?: DaySummary[];
+  /** boards can be shared: one room, one code (backend/app/rooms.py; missing from older APIs) */
+  rooms?: boolean;
 }
+
+/** A shared board, as this player sees it. */
+export interface Room {
+  code: string;
+  /** goes up with anything new */
+  rev: number;
+  /** 1 and on: the room's boards, one after another */
+  round: number;
+  /** the board's id, "together-<n>" */
+  board: string;
+  /** which of `players` is this one */
+  me: number | null;
+  players: RoomPlayer[];
+  /** those in it right now */
+  online: number[];
+  /** in the order found; `by` is whoever was first */
+  found: FoundWord[];
+}
+
+export interface RoomPlayer {
+  id: number;
+  name: string;
+  /** false: they left, and what they found stays */
+  here: boolean;
+  /** found on this board */
+  main: number;
+  bonus: number;
+}
+
+/** The answer when nothing changed since the `rev` asked with. */
+export type RoomPoll = Pick<Room, "rev" | "online">;
 
 export interface PublicBoard extends DaySummary {
   letters: string;
@@ -87,6 +120,8 @@ export interface FoundWord {
   theme?: boolean;
   /** given, not found: the day's דמי חנוכה (kept on this device only) */
   gift?: boolean;
+  /** on a shared board: the player in the room who found it (RoomPlayer.id) */
+  by?: number;
 }
 
 export interface DayProgress {

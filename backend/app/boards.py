@@ -62,27 +62,38 @@ MINI = "mini-"
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
-# the shelter boards, "mamad-1" and on: they belong to no day, so they're open to
-# everyone at any time and never reach the leaderboard (Day.on_its_day is false)
-_MAMAD = re.compile(r"mamad-([1-9]\d?)")
+# the shelter boards, "mamad-1" and on, and the ones rooms play, "together-1" and on
+# (rooms.py): they belong to no day, so they're open to everyone at any time and
+# never reach the leaderboard (Day.on_its_day is false)
+_PACK = re.compile(r"(mamad|together)-([1-9]\d?)")
 
 
 def is_mini(board_id: str) -> bool:
     return board_id.startswith(MINI)
 
 
-def mamad_number(board_id: str) -> int | None:
-    """3 for "mamad-3"; None for any other board."""
-    m = _MAMAD.fullmatch(board_id)
-    return int(m[1]) if m else None
+def in_pack(board_id: str) -> tuple[str, int] | None:
+    """("mamad", 3) for "mamad-3"; None for a board that has a date."""
+    m = _PACK.fullmatch(board_id)
+    return (m[1], int(m[2])) if m else None
+
+
+def _pack_dir(pack: str) -> Path:
+    return config.MAMAD_DIR if pack == "mamad" else config.TOGETHER_DIR
+
+
+def _pack_ids(pack: str) -> list[str]:
+    return [f"{pack}-{n}" for n in sorted(int(f.stem) for f in _pack_dir(pack).glob("*.json") if f.stem.isdigit())]
 
 
 def mamad_boards() -> list["Day"]:
     """The shelter boards on offer, in order; none when they're switched off."""
-    if not config.MAMAD_ON:
-        return []
-    names = sorted((f.stem for f in config.MAMAD_DIR.glob("*.json") if f.stem.isdigit()), key=int)
-    return [get_day(f"mamad-{n}") for n in names]
+    return [get_day(i) for i in _pack_ids("mamad")] if config.MAMAD_ON else []
+
+
+def room_boards() -> list[str]:
+    """Every board a room can get, by id."""
+    return _pack_ids("together")
 
 
 @lru_cache(maxsize=1)
@@ -149,9 +160,9 @@ def get_day(board_id: str) -> "Day":
         if not _DATE.fullmatch(date) or date > config.today() or not path.exists():
             raise BoardNotFound(board_id)
         return _load(path, path.stat().st_mtime, True)
-    n = mamad_number(board_id)
-    if n is not None:
-        path = config.MAMAD_DIR / f"{n}.json"
+    pack = in_pack(board_id)
+    if pack:
+        path = _pack_dir(pack[0]) / f"{pack[1]}.json"
         if not path.exists():
             raise BoardNotFound(board_id)
         return _load(path, path.stat().st_mtime, False)
@@ -205,7 +216,7 @@ class Day:
     @property
     def date(self) -> str:
         """The board's id: its date, "mini-<date>" for a ריבועוני, or "mamad-<n>"
-        (which the shelter boards' files hold as their date)."""
+        and "together-<n>" (which those boards' files hold as their date)."""
         return MINI + self.board.date if self.mini else self.board.date
 
     @property
@@ -224,6 +235,9 @@ class Day:
         if self.mini:
             path = config.BOARDS_DIR / f"{self.board.date}.json"
             theme = load_day(self.board.date).board.theme if path.exists() else None
+        pack = in_pack(self.board.date)
+        if pack:                        # a room's board has no theme words, but wears its pack's skin
+            return skin_of(pack[0])
         return skin_of(theme.get("name", "")) if theme else None
 
     @property
@@ -271,9 +285,10 @@ class Day:
     def summary(self, epoch: str | None = None) -> dict:
         """What the archive list shows for this day."""
         b = self.board
+        pack = in_pack(b.date)
         return {
             "date": self.date,
-            "number": 0 if self.mini else mamad_number(b.date) or day_number(b.date, epoch),
+            "number": 0 if self.mini else pack[1] if pack else day_number(b.date, epoch),
             "shapeName": self.shape_title,
             "theme": b.theme["title"] if b.theme else None,
             "skin": self.skin,

@@ -6,13 +6,14 @@ const EVERY = 30_000;
 
 /**
  * How everyone did on `date` (for the progress bar), fetched on load and again
- * every so often while the page is visible. null until known or with no server.
+ * every so often while the page is visible. null until known, with no server, or for a board that has no day (`date` null).
  */
-export function useDayStats(date: string): DayStats | null {
+export function useDayStats(date: string | null): DayStats | null {
   const [stats, setStats] = useState<DayStats | null>(null);
   useEffect(() => {
     let live = true;
     setStats(null);
+    if (!date) return;
     const load = () => {
       if (document.visibilityState !== "visible") return;
       api.stats(date).then(s => { if (live) setStats(s); }, () => {});

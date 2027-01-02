@@ -1,0 +1,83 @@
+/* --- the strip, in a room: the code, the last find, who's here --------------- */
+.roomstrip { gap: 12px; }
+.roomcode { flex: none; font-size: .92rem; font-weight: 600; white-space: nowrap; }
+.roomstrip .roomcode b { font-size: 1.15rem; letter-spacing: .04em; margin-inline-start: 2px; font-variant-numeric: tabular-nums; }
+.roomlast {
+  flex: 1; min-width: 0; padding-inline-start: 12px;
+  border-inline-start: 1.5px solid rgba(255, 255, 255, .35);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: .98rem; line-height: 1.5;
+}
+.roomstrip .roomlast b { font-size: 1rem; font-weight: 700; }
+.roomnews { animation: roomnews .4s var(--ease-out) both; display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+@keyframes roomnews { from { opacity: 0; transform: translateY(8px); } }
+.roomfaces { flex: none; display: flex; align-items: center; }
+/* overlapped, each ringed in the strip's own blue */
+.roomfaces .avatar { box-shadow: 0 0 0 2px #0038B8; }
+.roomfaces .avatar + .avatar { margin-inline-start: -5px; }
+.roommore { margin-inline-start: 5px; font-size: .85rem; font-weight: 700; }
+
+/* --- the way in -------------------------------------------------------------- */
+.roomenter { display: grid; gap: 14px; }
+.roomenter .mamadlead { margin-bottom: 0; }
+.roomfield { display: grid; gap: 5px; }
+.roomfield > span:first-child { font-weight: 600; }
+.roominput {
+  width: 100%; min-width: 0; padding: 10px 12px;
+  border: 1.5px solid var(--line); border-radius: 10px;
+  background: var(--paper); color: var(--ink);
+  font: inherit; font-size: 1.1rem;
+}
+.roominput:focus { border-color: var(--ink); outline: none; }
+.roominput:focus-visible { outline: 3px solid var(--cobalt); outline-offset: 2px; }
+.roominput.code {
+  font-family: var(--display); font-weight: 700; font-size: 1.35rem; line-height: 1.2;
+  letter-spacing: .18em; text-align: center; font-variant-numeric: tabular-nums;
+}
+.roominput.code::placeholder { color: var(--line); }
+.roomjoin { display: flex; gap: 8px; }
+.roomjoin .btn { flex: none; min-width: 84px; }
+.roomerror { margin: 0; color: var(--bad); font-weight: 600; }
+.roomclosed { margin: 0; font-weight: 600; }
+.roomor { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: .95rem; }
+.roomor::before, .roomor::after { content: ""; flex: 1; border-top: 1.5px solid var(--line); }
+.roomnew { padding-block: 11px; font-size: 1.05rem; }
+
+/* --- inside ------------------------------------------------------------------ */
+.roominside { display: grid; gap: 16px; padding-top: 14px; }
+.roombig { display: grid; justify-items: center; gap: 6px; padding: 14px 14px 16px; border-radius: 10px; background: var(--cobalt-soft); }
+.roombig > span { font-weight: 600; }
+.roombig > b {
+  font-family: var(--display); font-weight: 800; font-size: 3rem; line-height: 1;
+  letter-spacing: .08em; margin-inline-start: .08em; font-variant-numeric: tabular-nums;
+}
+.roombig .btn { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; padding: 10px 20px; }
+.roombig .btn svg { width: 18px; height: 18px; }
+.roomlist { list-style: none; margin: 0; padding: 0; text-align: start; }
+.roomlist li { display: flex; align-items: center; gap: 10px; padding-block: 8px; }
+.roomlist li + li { border-top: 1px solid var(--line); }
+.roomlist .away .avatar { opacity: .45; }
+.roomwho { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; font-size: 1.05rem; font-weight: 600; }
+.roomwho bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.roomwho small { flex: none; color: var(--muted); font-size: .85rem; font-weight: 400; }
+.away .roomwho bdi { color: var(--muted); }
+/* the bonus is left-to-right ("+1"), so the gap is the row's, not a margin of its own */
+.roomcount { display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; font-size: 1.1rem; }
+.roomcount b { font-family: var(--display); font-weight: 700; }
+.roombonus { color: var(--amber); font-size: .95rem; font-weight: 600; }
+.roomactions { display: flex; gap: 8px; }
+.roomactions .btn { flex: 1; padding-block: 10px; }
+.roomask p { margin: 0 0 10px; line-height: 1.45; }
+
+/* the finish card's list: a few rows, then it scrolls */
+.finishroom { max-height: 200px; margin-top: 14px; overflow-y: auto; }
+
+/* in the list of shelter boards, the way in */
+.mamadroom {
+  display: grid; gap: 2px; width: 100%; margin: 12px 0 4px; padding: 12px 14px;
+  border: 0; border-radius: 10px; background: #0038B8; color: #FFFFFF; text-align: start; cursor: pointer;
+}
+.mamadroom b { font-family: var(--display); font-weight: 800; font-size: 1.2rem; }
+@media (hover: hover) { .mamadroom:hover { background: #002F9C; } }
+
+@media (prefers-reduced-motion: reduce) { .roomnews { animation: none; } }

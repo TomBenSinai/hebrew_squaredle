@@ -29,7 +29,9 @@ export const say = {
   /** null: a lone tile is no attempt at a word, so it gets no message */
   tooShort: (key: string): Toast | null => (key.length > 1 ? { kind: "info", text: `צריך לפחות ${MIN_LEN} אותיות` } : null),
   notInList: (key: string): Toast => ({ kind: "bad", text: `${withFinal(key)} לא ברשימה` }),
-  again: (w: string): Toast => ({ kind: "info", text: `${w} כבר נמצאה`, word: w }),
+  /** `who`: on a shared board, the other player who found it */
+  again: (w: string, who?: string | null): Toast =>
+    ({ kind: "info", text: `${w} כבר נמצאה${who ? ` · ${who}` : ""}`, word: w }),
   found: (w: string): Toast => ({ kind: "main", text: w, word: w }),
 };
 
@@ -64,6 +66,24 @@ export interface Hints {
   uses?: number[];
 }
 
+/** Where a board's progress is kept: on this device and the account, or with a room. */
+interface Store {
+  load: () => DayProgress;
+  save: (p: DayProgress) => void;
+}
+
+/** A board played with others (useRoom.ts): theirs and ours together. */
+export interface SharedGame {
+  /** the room and its round: changes with each new board */
+  key: string;
+  board: string;
+  /** everything found so far; changes by itself as the others find words */
+  progress: DayProgress;
+  store: Store;
+  /** the name of whoever found a word; null when it was this player, or nobody known */
+  finder: (by: number | undefined) => string | null;
+}
+
 /**
  * The words found that are on this board as it is now. A board remade after
  * players found words on it (a day regenerated on purpose) would otherwise keep
@@ -74,16 +94,17 @@ function onBoard(p: DayProgress, lookup: Lookup | null): DayProgress {
   if (!lookup) return p;
   const found: FoundWord[] = p.found.flatMap(f => {
     const h = lookup(norm(f.w));
-    return h ? [{ w: h.word, cat: h.cat, ...(h.theme ? { theme: true } : {}), ...(f.gift ? { gift: true } : {}) }] : [];
+    return h ? [{ w: h.word, cat: h.cat, ...(h.theme ? { theme: true } : {}), ...(f.gift ? { gift: true } : {}),
+      ...(f.by !== undefined ? { by: f.by } : {}) }] : [];
   });
   const same = found.length === p.found.length && found.every((f, i) =>
     f.w === p.found[i].w && f.cat === p.found[i].cat && !!f.theme === !!p.found[i].theme
-    && !!f.gift === !!p.found[i].gift);
+    && !!f.gift === !!p.found[i].gift && f.by === p.found[i].by);
   return same ? p : { ...p, found };
 }
 
-/** One day's board and this player's progress on it. */
-export function useGame(date: string | null): { game: Game | null; error: string | null } {
+/** One day's board and this player's progress on it; or a room's (`date` is then its board's id). */
+export function useGame(date: string | null, shared: SharedGame | null = null): { game: Game | null; error: string | null } {
   const [board, setBoard] = useState<PublicBoard | null>(null);
   const [progress, setProgress] = useState<DayProgress>({ found: [], rot: 0 });
   // with the main finds they were counted for (mainKey below)
@@ -100,16 +121,28 @@ export function useGame(date: string | null): { game: Game | null; error: string
   // the latest progress, readable at once (swipes can come faster than renders)
   const progressRef = useRef(progress);
 
+  const sharedRef = useRef(shared);
+  sharedRef.current = shared;
+  const sharedKey = shared?.key ?? null;
+  // where the board on screen saves to, and the room's round it is (null: not a room's)
+  const storeRef = useRef<Store | null>(null);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+
   useEffect(() => {
     if (!date) return;
     let stale = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     setError(null);
-    loadBoard(date).then(b => {
+    const load = () => loadBoard(date).then(b => {
       if (stale) return;
       setBoard(b);
-      const stored = progressStore.load(date);
+      const store = sharedRef.current?.store
+        ?? { load: () => progressStore.load(date), save: (p: DayProgress) => progressStore.save(date, p) };
+      storeRef.current = store;
+      setLoadedKey(sharedKey);
+      const stored = store.load();
       progressRef.current = onBoard(stored, answerLookup(b.salt, b.answers));
-      if (progressRef.current !== stored) progressStore.save(date, progressRef.current);
+      if (progressRef.current !== stored) store.save(progressRef.current);
       setProgress(progressRef.current);
       setToast(null);
       setPending(null);
@@ -117,9 +150,15 @@ export function useGame(date: string | null): { game: Game | null; error: string
       setFresh(null);
       clearFlash();
       setCounts(null);
-    }).catch(() => { if (!stale) setError("לא הצלחנו לטעון את הלוח"); });
-    return () => { stale = true; };
-  }, [date, clearFlash]);
+    }).catch(() => {
+      if (stale) return;
+      // the room moved on while there's no reception: keep the last board up until the new one comes
+      if (sharedKey) retry = setTimeout(load, 3000);
+      else setError("לא הצלחנו לטעון את הלוח");
+    });
+    load();
+    return () => { stale = true; clearTimeout(retry); };
+  }, [date, sharedKey, clearFlash]);
 
   const layout = useMemo(
     () => (board ? makeLayout(board.mask, board.letters, progress.rot) : null),
@@ -208,17 +247,26 @@ export function useGame(date: string | null): { game: Game | null; error: string
     return left;
   }, [counts, mainKey]);
 
-  const update = useCallback((date: string, fn: (p: DayProgress) => DayProgress) => {
+  const update = useCallback((fn: (p: DayProgress) => DayProgress) => {
     const next = fn(progressRef.current);
     progressRef.current = next;
     setProgress(next);
-    progressStore.save(date, next);
+    storeRef.current?.save(next);
     return next;
   }, []);
 
   // swipes are checked here against the hashed words; an API from before
   // them leaves it to the server
   const lookup = useMemo(() => (board ? answerLookup(board.salt, board.answers) : null), [board]);
+
+  // the others' words land as they come; how the board is turned is each player's own
+  const arrived = shared?.progress;
+  useEffect(() => {
+    if (!arrived || !board || loadedKey === null || loadedKey !== sharedKey) return;
+    const now = onBoard(arrived, lookup);
+    progressRef.current = { found: now.found, rot: progressRef.current.rot };
+    setProgress(progressRef.current);
+  }, [arrived, board, lookup, loadedKey, sharedKey]);
 
   const flash = useMemo(() => {
     if (!layout || !flashWord) return null;
@@ -237,9 +285,8 @@ export function useGame(date: string | null): { game: Game | null; error: string
     }
     const prev = progressRef.current.found.find(f => norm(f.w) === key);
     if (prev) {
-      setToast(prev.cat === "bonus"
-        ? { kind: "bonus", text: `בונוס · ${prev.w} כבר נמצאה`, word: prev.w }
-        : say.again(prev.w));
+      const again = say.again(prev.w, sharedRef.current?.finder(prev.by));
+      setToast(prev.cat === "bonus" ? { ...again, kind: "bonus", text: `בונוס · ${again.text}` } : again);
       return;
     }
     const date = board.date;
@@ -265,7 +312,7 @@ export function useGame(date: string | null): { game: Game | null; error: string
       }
       const before = progressRef.current.found;
       const found: FoundWord[] = [...before, { w, cat: r.cat, ...(theme ? { theme } : {}) }];
-      update(date, p => ({ ...p, found }));
+      update(p => ({ ...p, found }));
       // this find opened a new hint: say so under its own message
       const openFor = (f: FoundWord[]) => openHints(letterFraction(f, board.mainLetters));
       const was = openFor(before);
@@ -303,7 +350,7 @@ export function useGame(date: string | null): { game: Game | null; error: string
     if (dateRef.current !== date) return;
     const w = r.word;
     // asked again (given on another device), it may be found here already: just mark it
-    update(date, p => ({
+    update(p => ({
       ...p,
       found: p.found.some(f => f.w === w)
         ? p.found.map(f => (f.w === w ? { ...f, gift: true } : f))
@@ -317,7 +364,7 @@ export function useGame(date: string | null): { game: Game | null; error: string
   }, [board, update, showWord]);
 
   const rotate = useCallback(() => {
-    if (board) update(board.date, p => ({ ...p, rot: (p.rot + 1) % 4 }));
+    if (board) update(p => ({ ...p, rot: (p.rot + 1) % 4 }));
   }, [board, update]);
 
   if (!board || !layout || board.date !== date) return { game: null, error };

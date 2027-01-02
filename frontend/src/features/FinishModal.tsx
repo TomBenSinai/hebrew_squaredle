@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { api } from "../api/client";
 import type { DayRow, Leaderboard, MyPlace, PublicBoard, Ranked, User } from "../api/types";
 import { Button, Modal, SheetBody, ShareIcon, TrophyIcon } from "../components";
@@ -31,6 +31,8 @@ interface Props {
   hanukkah?: number[];
   /** a shelter board: opens the list of them, for the next one */
   onMamad?: () => void;
+  /** a shared board: everyone finished it together */
+  room?: { players: ReactNode; onNext: () => void };
 }
 
 const CONFETTI = 30;
@@ -41,7 +43,7 @@ const COLORS = ["var(--amber-fill)", "var(--cobalt)", "var(--hint-sort)", "var(-
  * The board is solved: a shower of the board's own letters, what the player
  * found, and on today's board their place and streak.
  */
-export function FinishModal({ open, onClose, board, bonus, isToday, user, onLeaders, onAccount, onShare, mini, hanukkah, onMamad }: Props) {
+export function FinishModal({ open, onClose, board, bonus, isToday, user, onLeaders, onAccount, onShare, mini, hanukkah, onMamad, room }: Props) {
   const [lead, setLead] = useState<Leaderboard | null>(null);
   // a flag, not the callback: the parent makes a new one each render, which would refetch
   const hasLeaders = !!onLeaders;
@@ -80,7 +82,7 @@ export function FinishModal({ open, onClose, board, bonus, isToday, user, onLead
   return (
     <Modal open={open} onClose={onClose} sheetClassName="finishcard" layer={30}
       title={<span className="finishtitle"><span className="finishtrophy"><TrophyIcon /></span>
-        <span>{mini ? "סיימתם את הריבועוני!" : `סיימתם את לוח ${board.number}!`} <span className="finishcheer">כל הכבוד :)</span></span></span>}>
+        <span>{room ? "סיימתם את הלוח ביחד!" : mini ? "סיימתם את הריבועוני!" : `סיימתם את לוח ${board.number}!`} <span className="finishcheer">כל הכבוד :)</span></span></span>}>
       {open && (
         <div className="confetti" aria-hidden="true">
           {confetti.map((c, i) => <span key={i} style={c.style}>{c.letter}</span>)}
@@ -99,6 +101,8 @@ export function FinishModal({ open, onClose, board, bonus, isToday, user, onLead
         </button>
 
         {onMamad && <p className="finishmamad"><IsraelFlag />{MAMAD_SLOGAN}</p>}
+
+        {room && <div className="finishroom">{room.players}</div>}
 
         {hanukkah && <EightCandles solved={hanukkah} listed={!!user?.nickname} />}
 
@@ -137,14 +141,15 @@ export function FinishModal({ open, onClose, board, bonus, isToday, user, onLead
             <Button onClick={onAccount}>{user ? "הוספת השם שלי" : "להתחבר ולהופיע בטבלה"}</Button>
           </div>
         )}
-        {!isToday && <p className="finishfine">{onMamad ? "לוחות הממ״ד" : "לוחות מהארכיון"} לא נכנסים לטבלת המובילים, אבל הם נשמרים אצלכם.</p>}
+        {!isToday && !room && <p className="finishfine">{onMamad ? "לוחות הממ״ד" : "לוחות מהארכיון"} לא נכנסים לטבלת המובילים, אבל הם נשמרים אצלכם.</p>}
 
         <div className="finishactions">
+          {room && <Button variant="primary" onClick={room.onNext}>לוח חדש לכולם</Button>}
           {onMamad && <Button onClick={onMamad}>ללוח הבא</Button>}
           {!missed && isToday && onLeaders && <Button onClick={onLeaders}>לטבלת המובילים</Button>}
           {missed
             ? <button type="button" className="linkish finishlater" onClick={onClose}>אולי אחר כך</button>
-            : <Button onClick={onClose}>{onMamad || (isToday && onLeaders) ? "סגירה" : "יופי"}</Button>}
+            : <Button onClick={onClose}>{room || onMamad || (isToday && onLeaders) ? "סגירה" : "יופי"}</Button>}
         </div>
       </SheetBody>
     </Modal>

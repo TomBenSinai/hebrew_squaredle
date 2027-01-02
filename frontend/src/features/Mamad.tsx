@@ -28,16 +28,21 @@ export function MamadStrip({ onOpen, onDaily }: { onOpen: () => void; onDaily?: 
 }
 
 /** What the game says to everyone who comes in, once, while the shelter boards are on. */
-export function MamadWelcome({ open, onClose, onBoards }: { open: boolean; onClose: () => void; onBoards: () => void }) {
+export function MamadWelcome({ open, onClose, onBoards, onRoom }: {
+  open: boolean; onClose: () => void; onBoards: () => void;
+  /** undefined: shared boards are off */
+  onRoom?: () => void;
+}) {
   return (
     <Modal open={open} onClose={onClose} sheetClassName="mamadcard"
       title={<span className="mamadtitle"><IsraelFlag />{MAMAD_SLOGAN}</span>}>
       <SheetBody className="mamadwelcome">
         <p>בזמנים אלו ריבועון כאן כדי להעביר לכם את הזמן בממ״ד. הוספנו לוחות מיוחדים, בכל מיני צורות.</p>
-        <p><b>בקרוב:</b> לוח משותף, למשחק ביחד עם כל יושבי הממ״ד.</p>
+        {onRoom && <p><b>חדש:</b> לוח משותף, למשחק ביחד עם כל יושבי הממ״ד. פותחים לוח, והשאר מצטרפים עם הקוד.</p>}
         <p>שמרו על עצמכם, ומאחלים לכולנו זמנים שקטים.</p>
         <div className="mamadactions">
-          <Button variant="primary" onClick={onBoards}>ללוחות הממ״ד</Button>
+          {onRoom && <Button variant="primary" onClick={onRoom}>ללוח משותף</Button>}
+          <Button variant={onRoom ? "default" : "primary"} onClick={onBoards}>ללוחות הממ״ד</Button>
           <button type="button" className="linkish" onClick={onClose}>ללוח היומי</button>
         </div>
       </SheetBody>
@@ -46,7 +51,7 @@ export function MamadWelcome({ open, onClose, onBoards }: { open: boolean; onClo
 }
 
 /** The shelter boards, with how far this player got on each. */
-export function MamadModal({ open, onClose, boards, current, progress, onPick, onDaily }: {
+export function MamadModal({ open, onClose, boards, current, progress, onPick, onDaily, onRoom }: {
   open: boolean;
   onClose: () => void;
   boards: DaySummary[];
@@ -55,11 +60,19 @@ export function MamadModal({ open, onClose, boards, current, progress, onPick, o
   onPick: (id: string) => void;
   /** on a shelter board: back to the day's board */
   onDaily?: () => void;
+  /** undefined: shared boards are off */
+  onRoom?: () => void;
 }) {
   return (
     <Modal open={open} onClose={onClose} sheetClassName="mamadcard"
       title={<span className="mamadtitle"><IsraelFlag />{MAMAD_SLOGAN}</span>}>
       <SheetBody>
+        {onRoom && (
+          <button type="button" className="mamadroom" onClick={onRoom}>
+            <b>לוח משותף</b>
+            <span>משחקים ביחד עם כל מי שבממ״ד, עם קוד</span>
+          </button>
+        )}
         <p className="mamadlead">לוחות מיוחדים, בכל מיני צורות, להעביר איתם את הזמן בממ״ד.</p>
         <div className="mamadgrid">
           {boards.map((b, i) => {

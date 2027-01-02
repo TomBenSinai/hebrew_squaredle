@@ -15,6 +15,7 @@ shapes.json, themes in themes/*.json.
   python generate_days.py --show 2026-09-19                 # print a stored board
   python generate_days.py --mini --days 60                  # ריבועוני: the 3x3 board for logged-in players
   python generate_days.py --pack mamad                      # the shelter boards, boards/mamad/1.json...
+  python generate_days.py --pack together                   # the boards rooms play together, boards/together/
 
 --date makes a one-day change and records it in schedule.json (so later bulk
 runs keep it); add --no-save to just print the board (nothing is written).
@@ -205,10 +206,10 @@ def _make_pack_board(job):
     name, n, out = job
     raw = json.loads((HERE / "themes" / f"{name}.json").read_text(encoding="utf-8"))
     spec = raw["boards"][n - 1]
-    theme = replace(load_theme(name), required=tuple(spec["required"]))
     s = settings_for(resolve_shape(spec["shape"], load_shapes()), _lex,
                      **{**raw.get("settings", {}), **spec.get("settings", {})})
-    s = replace(s, theme=theme)
+    if spec.get("required"):                         # without any, a board with no theme words
+        s = replace(s, theme=replace(load_theme(name), required=tuple(spec["required"])))
     avoid = tuple(normalize(w) for w in raw.get("avoid", ()))
     for t in range(PACK_TRIES):
         seed = int.from_bytes(hashlib.sha256(f"{SALT}:{name}:{n}:{t}".encode()).digest()[:8], "big")
@@ -225,8 +226,10 @@ def _make_pack_board(job):
 
 
 def make_pack(name: str, data: str, force: bool, workers: int | None) -> None:
-    load_theme(name)                                 # fail early on a bad name
-    raw = json.loads((HERE / "themes" / f"{name}.json").read_text(encoding="utf-8"))
+    path = HERE / "themes" / f"{name}.json"
+    if not path.exists():
+        load_theme(name)                             # says which there are
+    raw = json.loads(path.read_text(encoding="utf-8"))
     if not raw.get("boards"):
         raise SystemExit(f"themes/{name}.json has no `boards` list, so it isn't a pack")
     out = HERE / "boards" / name
@@ -237,12 +240,12 @@ def make_pack(name: str, data: str, force: bool, workers: int | None) -> None:
     if not jobs:
         return
     with Pool(workers, initializer=_init, initargs=(data,)) as pool:
-        for n, board, tries in pool.imap(_make_pack_board, jobs):
+        for n, board, tries in pool.imap_unordered(_make_pack_board, jobs):
             if board is None:
                 print(f"  {n}: FAILED after {tries} tries")
                 continue
             print(f"  {n}: {board.shape.name or board.shape.key}, {len(board.main)} main, {len(board.bonus)} bonus, try {tries}, "
-                  f"theme words: {' '.join(board.theme['words'])}"
+                  f"theme words: {' '.join(board.theme['words']) if board.theme else '-'}"
                   + (f", loosened: {'; '.join(board.relaxed)}" if board.relaxed else ""))
 
 

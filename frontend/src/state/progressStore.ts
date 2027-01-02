@@ -196,7 +196,8 @@ export function setLoggedIn(on: boolean) {
  */
 export function forgetDevice() {
   // the pre-rename id too, or migrateStorage would copy it back on the next load
-  forget(k => k.startsWith(KEY_PREFIX) || k === PLAYER_KEY || k === "rivuon:player" || k === ACCOUNT_KEY);
+  forget(k => k.startsWith(KEY_PREFIX) || k === PLAYER_KEY || k === "rivuon:player" || k === ACCOUNT_KEY
+    || k.startsWith("ribuon:room"));          // and the room it was in (useRoom.ts)
   newEpoch();
 }
 

@@ -31,6 +31,9 @@ import { boardDate, isMini } from "./lib/mini";
 import { HINTS, letterFraction, openHints, rankFor } from "./lib/scoring";
 import { hasSeen, markSeen } from "./lib/seen";
 import { shareText } from "./lib/share";
+import { RoomModal, RoomPlayers, RoomStrip } from "./features/Room";
+import { invited } from "./lib/together";
+import { useRoom, type RoomControl } from "./state/useRoom";
 import { ReportModal } from "./features/ReportModal";
 import { ShareModal } from "./features/ShareModal";
 import { shortDate, weekday } from "./lib/dates";
@@ -88,7 +91,10 @@ export default function App() {
 
   // ריבועוני only for a logged-in player, and only on a day that has one
   const miniId = auth?.info.user ? days?.mini ?? null : null;
-  const { game: loaded, error } = useGame(mode === "mini" && miniId ? miniId : date);
+  // in a room, its board is the one on screen until they leave
+  const room = useRoom();
+  const { shared } = room;
+  const { game: loaded, error } = useGame(shared ? shared.board : mode === "mini" && miniId ? miniId : date, shared);
   // while the next day's board loads, the last one stays up, so Play isn't
   // remounted on a day change (what's open in it, and the login's notice, stay put)
   const lastGame = useRef<Game | null>(null);
@@ -101,11 +107,11 @@ export default function App() {
 
   if (!learned) return <div className="app"><Tutorial onDone={finishTutorial} /></div>;
   if (loadError || error) return <div className="app"><p className="status">לא הצלחנו לטעון את המשחק. נסו לרענן.</p></div>;
-  if (!days || !game || !auth) return <div className="app"><div className="status"><Loader size="lg" /></div></div>;
+  if (!days || !game || !auth || room.resuming) return <div className="app"><div className="status"><Loader size="lg" /></div></div>;
   const updateUser = (patch: Partial<User>) => setAuth(a => a && a.info.user
     ? { ...a, info: { ...a.info, user: { ...a.info.user, ...patch } } } : a);
   return <Play days={days} refreshDays={refreshDays} game={game} setDate={setDate} auth={auth}
-    updateUser={updateUser} setMode={setMode} />;
+    updateUser={updateUser} setMode={setMode} room={room} />;
 }
 
 /** Days with anything found, on either board: a day played on both counts once. */
@@ -117,10 +123,15 @@ function savedDays(): number {
 /** Play has mounted once this page load: only then is a solved board a refresh after the win */
 let playMounted = false;
 
-function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
+function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode, room: control }:
   { days: DaysResponse; refreshDays: () => void; game: Game; setDate: (d: string) => void; auth: AuthState;
-    updateUser: (patch: Partial<User>) => void; setMode: (m: Mode) => void }) {
+    updateUser: (patch: Partial<User>) => void; setMode: (m: Mode) => void; room: RoomControl }) {
   const { board, layout, found } = game;
+  // the room, once its board is the one showing
+  const room = control.room && control.room.board === board.date ? control.room : null;
+  const [invite, setInvite] = useState(invited);
+  const [roomOpen, setRoomOpen] = useState(invited !== null && control.room?.code !== invited && !!days.rooms);
+  const openRoom = days.rooms ? () => { setMamadOpen(false); setWelcomeOpen(false); setRoomOpen(true); } : undefined;
   // ריבועוני: today's only, so no archive and no way back to today
   const mini = isMini(board.date);
   const mamad = isMamad(board.date);
@@ -150,13 +161,15 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
     loginOn && !!days.mini && !mini && auth.notice === null && !hasSeen("mini-news"));
   // the shelter boards' word to everyone comes before any other card, once; only
   // a login that just came back goes first (then it waits for the next load)
+  // (shared boards came after it: whoever saw it before them gets it once more)
+  const welcomeName = days.rooms ? "mamad-rooms" : "mamad-welcome";
   const [welcomeOpen, setWelcomeOpen] = useState(() =>
-    shelter.length > 0 && auth.notice === null && !hasSeen("mamad-welcome"));
-  useEffect(() => { if (welcomeOpen) markSeen("mamad-welcome"); }, [welcomeOpen]);
-  const miniCardShown = miniCardOpen && !welcomeOpen && !mamadOpen;
+    shelter.length > 0 && auth.notice === null && !roomOpen && !control.room && !hasSeen(welcomeName));
+  useEffect(() => { if (welcomeOpen) { markSeen("mamad-welcome"); markSeen(welcomeName); } }, [welcomeOpen, welcomeName]);
+  const miniCardShown = miniCardOpen && !welcomeOpen && !mamadOpen && !roomOpen && !room;
   // seen once it shows, closed or not: a reload doesn't bring it back
   useEffect(() => { if (miniCardShown) markSeen("mini-news"); }, [miniCardShown]);
-  const miniSwitch = loginOn && days.mini ? {
+  const miniSwitch = loginOn && days.mini && !room ? {
     on: mini,
     locked: user === null,
     onSwitch: () => {
@@ -187,7 +200,7 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
   // a shelter board: the way back is in the strip above, where they were picked
   const daily = days.days.at(-1)?.date;
   const backToDaily = mamad && daily ? () => { setMamadOpen(false); setDate(daily); } : undefined;
-  const showToday = !mini && !mamad && !isToday && days.days.some(d => d.date === days.today);
+  const showToday = !mini && !mamad && !room && !isToday && days.days.some(d => d.date === days.today);
   // one note at a time: the leaderboard's first, the login's after it
   const showLeadersNews = loginOn && !leadersSeen && isToday && !mini;
   const showNews = !newsSeen && user === null && isToday && !mini && !showLeadersNews;
@@ -206,20 +219,20 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
   const [shareOpen, setShareOpen] = useState(false);
   const shareProgress = () => setShareOpen(true);
   // built only while the sheet is open: Play renders on every move of a swipe
-  const gameName = mini ? "ריבועוני" : mamad ? "ריבועון לממ״ד" : "ריבועון";
+  const gameName = mini ? "ריבועוני" : mamad ? "ריבועון לממ״ד" : room ? "ריבועון, לוח משותף" : "ריבועון";
   const shareData = useMemo(() => {
     if (!shareOpen) return null;
     const day = boardDate(board.date);
     const result = { main: mainFound, bonus: bonusFound, mainTotal: board.mainTotal, layout, found,
-      groups: board.groups, game: gameName, number: mini ? null : board.number,
+      groups: board.groups, game: gameName, number: mini || room ? null : board.number,
       hanukkah: hanukkahDay ? { day: hanukkahDay, solved: solvedNights.length } : null };
     return {
       text: shareText(result),
-      card: { ...result, when: mamad ? MAMAD_SLOGAN : `${weekday(day)} ${shortDate(day)}`.trim(), host: window.location.host },
+      card: { ...result, when: mamad || room ? MAMAD_SLOGAN : `${weekday(day)} ${shortDate(day)}`.trim(), host: window.location.host },
     };
-  }, [shareOpen, mainFound, bonusFound, board, layout, found, gameName, mini, mamad, hanukkahDay, solvedNights]);
+  }, [shareOpen, mainFound, bonusFound, board, layout, found, gameName, mini, mamad, room, hanukkahDay, solvedNights]);
   const hintsOpen = useMemo(() => openHints(fraction), [fraction]);
-  const crowd = useDayStats(board.date);
+  const crowd = useDayStats(room ? null : board.date);
   useSkin(board.skin);
 
   // The last main word, found just now: a wave across the board, then the
@@ -231,6 +244,8 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
   const [reloadWin] = useState(() => !playMounted && isToday && mainFound >= board.mainTotal ? board.date : null);
   const reloadShown = useRef(false);
   useEffect(() => { playMounted = true; }, []);
+  // another board came (someone in the room moved on): the last one's card and words go
+  useEffect(() => { setFinishOpen(false); setWordsOpen(false); }, [board.date]);
   useEffect(() => {
     const was = solved.current;
     solved.current = { date: board.date, n: mainFound };
@@ -279,7 +294,8 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
   const gift = useMemo((): GiftOffer | undefined => (board.gift
     ? { word: found.find(f => f.gift)?.w ?? null, claim: slot => claimGift(slot).then(() => setWordsOpen(false)) }
     : undefined), [board.gift, found, claimGift]);
-  const thanksShown = thanks.length > 0 && !accountOpen && !finishOpen && !miniCardOpen && !welcomeOpen;
+  const thanksShown = thanks.length > 0 && !accountOpen && !finishOpen && !miniCardOpen && !welcomeOpen && !roomOpen;
+  const finder = room ? control.shared?.finder : undefined;
   const dreidel = board.skin?.name === "hanukkah";
 
   const pickDay = (d: string) => { setArchiveOpen(false); if (d !== board.date) setDate(d); };
@@ -294,8 +310,9 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
       <section className="play" aria-label="הלוח">
         <Masthead day={board} isToday={isToday} skin={board.skin}
           onHelp={() => setHelpOpen(true)}
-          account={loginOn ? { user, onOpen: openAccount } : undefined} mini={miniSwitch} />
-        {shelter.length > 0 && <MamadStrip onOpen={() => setMamadOpen(true)} onDaily={backToDaily} />}
+          account={loginOn ? { user, onOpen: openAccount } : undefined} mini={miniSwitch} round={room?.round} />
+        {room ? <RoomStrip room={room} offline={control.offline} solved={mainFound >= board.mainTotal} onOpen={() => setRoomOpen(true)} />
+          : shelter.length > 0 && <MamadStrip onOpen={() => setMamadOpen(true)} onDaily={backToDaily} />}
         {loginOn && showNews && (
           <News to="acct" onOpen={openAccount} onDismiss={seeNews}>
             התחברו כדי שההתקדמות שלכם תישמר, ותוכלו להמשיך אותה מכל המכשירים שלכם.
@@ -303,7 +320,7 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
         )}
 
         <Score found={mainFound} total={board.mainTotal} bonus={bonusFound}
-          rank={rankFor(fraction)} fraction={fraction} crowd={crowd} isToday={isToday}
+          rank={rankFor(fraction)} fraction={fraction} crowd={crowd} isToday={isToday} label={room ? "מצאתם ביחד" : undefined}
           onOpen={wide ? undefined : () => setWordsOpen(true)} />
 
         <div className="boardwrap" style={boardVars(layout)}>
@@ -326,7 +343,7 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
           <span className="toolsend">
             {found.length > 0 && <SharePill round={showToday && narrow} onClick={shareProgress} />}
             {showToday && <TodayPill onClick={() => setDate(days.today)} />}
-            {!mini && <ArchivePill round={showToday && narrow} onClick={() => setArchiveOpen(true)} />}
+            {!mini && !room && <ArchivePill round={showToday && narrow} onClick={() => setArchiveOpen(true)} />}
             {loginOn && <LeadersPill fresh={!leadersSeen} onClick={openLeaders} />}
           </span>
         </div>
@@ -334,17 +351,20 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
 
       <WordsPanel className="side" board={board} found={found} fresh={game.fresh}
         reveals={game.reveals} hintsOpen={hintsOpen} az={az} onToggleSort={toggleSort}
-        onWord={setDefWord} gift={gift} />
+        onWord={setDefWord} gift={gift} finder={finder} />
       <WordsModal open={wordsOpen && !wide} onClose={() => setWordsOpen(false)} board={board}
         found={found} fresh={game.fresh} reveals={game.reveals} hintsOpen={hintsOpen}
-        az={az} onToggleSort={toggleSort} onWord={setDefWord} gift={gift} />
+        az={az} onToggleSort={toggleSort} onWord={setDefWord} gift={gift} finder={finder} />
       <ArchiveModal open={archiveOpen} onClose={() => setArchiveOpen(false)} days={days.days}
         today={days.today} current={board.date}
         progress={archiveOpen ? progressStore.all() : {}} onPick={pickDay} />
       <MamadWelcome open={welcomeOpen} onClose={() => setWelcomeOpen(false)}
-        onBoards={() => { setWelcomeOpen(false); setMamadOpen(true); }} />
+        onBoards={() => { setWelcomeOpen(false); setMamadOpen(true); }} onRoom={openRoom} />
       <MamadModal open={mamadOpen} onClose={() => setMamadOpen(false)} boards={shelter} current={board.date}
-        progress={mamadOpen ? progressStore.all() : {}} onPick={pickMamad} onDaily={backToDaily} />
+        progress={mamadOpen ? progressStore.all() : {}} onPick={pickMamad} onDaily={backToDaily} onRoom={openRoom} />
+      <RoomModal open={roomOpen} onClose={() => { setRoomOpen(false); setInvite(null); }} control={control} invite={invite}
+        solved={mainFound >= board.mainTotal} onCreated={() => setInvite(null)}
+        name={user ? user.nickname || user.name : ""} />
       <DefinitionModal word={defWord} onClose={() => setDefWord(null)} onShow={showOnBoard}
         onReport={w => setReporting({ kind: "odd", date: board.date, word: w })} />
       <ReportModal target={reporting} onClose={() => setReporting(null)}
@@ -354,9 +374,10 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
       <MiniModal open={miniCardShown} onClose={() => setMiniCardOpen(false)} loggedIn={user !== null}
         onPlay={() => { setMiniCardOpen(false); setMode("mini"); }}
         onLogin={() => { setMiniCardOpen(false); setMode("mini"); openAccount(); }} />
-      <FinishModal open={finishOpen && !welcomeOpen} onClose={() => setFinishOpen(false)} board={board} bonus={bonusFound}
+      <FinishModal open={finishOpen && !welcomeOpen && !roomOpen} onClose={() => setFinishOpen(false)} board={board} bonus={bonusFound}
         onShare={shareProgress} hanukkah={hanukkahDay ? solvedNights : undefined}
         onMamad={mamad && shelter.length > 0 ? () => { setFinishOpen(false); setMamadOpen(true); } : undefined}
+        room={room ? { players: <RoomPlayers room={room} />, onNext: () => { control.next().catch(() => setRoomOpen(true)); } } : undefined}
         isToday={isToday} user={user} onAccount={() => { setFinishOpen(false); openAccount(); }}
         onLeaders={loginOn ? () => { setFinishOpen(false); openLeaders(); } : undefined} mini={mini} />
       <ShareModal open={shareOpen} onClose={() => setShareOpen(false)} data={shareData} />
@@ -366,7 +387,7 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
       <AccountModal open={accountOpen} onClose={() => setAccountOpen(false)} auth={auth.info} notice={notice}
         savedDays={accountOpen ? savedDays() : 0}
         onUser={updateUser} />
-      <IntroModal intro={welcomeOpen || mamadOpen || helpOpen || accountOpen || leadersOpen || finishOpen || miniCardOpen || thanksShown ? null : intros[0] ?? null} onClose={closeIntro} />
+      <IntroModal intro={welcomeOpen || mamadOpen || roomOpen || helpOpen || accountOpen || leadersOpen || finishOpen || miniCardOpen || thanksShown ? null : intros[0] ?? null} onClose={closeIntro} />
     </div>
   );
 }

@@ -20,9 +20,11 @@ interface Props {
   account?: { user: User | null; onOpen: () => void };
   /** the switch between ריבועון and ריבועוני; undefined: no ריבועוני today */
   mini?: { on: boolean; locked: boolean; onSwitch: () => void };
+  /** on a shared board: which of the room's boards it is, 1 and on */
+  round?: number;
 }
 
-export function Masthead({ day, isToday, skin, onHelp, account, mini }: Props) {
+export function Masthead({ day, isToday, skin, onHelp, account, mini, round }: Props) {
   const lamp = skin?.name === "hanukkah" && skin.day ? <Hanukkiah lit={skin.day} className="brandlamp" decorative /> : null;
   // account, help and theme: their own pills, or one menu when the header is too
   // narrow for them all (Masthead.css); the switch between boards always stays out
@@ -49,7 +51,10 @@ export function Masthead({ day, isToday, skin, onHelp, account, mini }: Props) {
   const shape = day.shapeName
     && <> · <span className="shape" title="צורת הלוח"><ShapeIcon />{day.shapeName}</span></>;
   return (
-    <MastheadFrame live title={<>ריבועון{lamp}{mamad && <IsraelFlag />}</>} when={mamad ? <>
+    <MastheadFrame live title={<>ריבועון{lamp}{(mamad || round) && <IsraelFlag />}</>} when={round ? <>
+      <b>לוח משותף</b>{` · מספר ${round}`}
+      {shape}
+    </> : mamad ? <>
       <b>לממ״ד</b>{` · לוח ${day.number}`}
       {shape}
     </> : <>

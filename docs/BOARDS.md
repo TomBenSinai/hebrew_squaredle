@@ -135,6 +135,19 @@ python generate_days.py --pack mamad --force   # all again: resets what players 
 `RIBUON_MAMAD=0` in the server's `.env` (then `up -d`) takes them, and the strip that
 opens them, off the site. Don't delete the files: saved progress is checked against them.
 
+## The shared boards (`themes/together.json`)
+
+Thirty boards for playing together in a room (see [GAME.md](GAME.md#a-shared-board)), made
+the same way into `boards/together/`, with no required words:
+
+```bash
+python generate_days.py --pack together        # only the missing ones
+```
+
+A room gets a board that neither it nor anyone in it has played. Add boards at the end of
+the theme's `boards`; don't remake or delete one, since open rooms hold finds on it.
+`RIBUON_ROOMS=0` in the server's `.env` (then `up -d`) takes shared boards off the site.
+
 ## Word lengths vary by day
 
 A board's longest word and how many long words it holds are picked per day, from

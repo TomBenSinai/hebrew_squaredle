@@ -16,6 +16,10 @@ MINI_DIR = Path(os.environ.get("RIBUON_MINI_BOARDS", REPO_ROOT / "boards" / "min
 # aren't ranked. RIBUON_MAMAD=0 takes them off the site; what was played still saves.
 MAMAD_DIR = Path(os.environ.get("RIBUON_MAMAD_BOARDS", REPO_ROOT / "boards" / "mamad"))
 MAMAD_ON = (os.environ.get("RIBUON_MAMAD") or "1") != "0"
+# the boards a room plays together (generate_days.py --pack together; rooms.py).
+# RIBUON_ROOMS=0 takes shared boards off the site.
+TOGETHER_DIR = Path(os.environ.get("RIBUON_TOGETHER_BOARDS", REPO_ROOT / "boards" / "together"))
+ROOMS_ON = (os.environ.get("RIBUON_ROOMS") or "1") != "0"
 SHAPES_FILE = REPO_ROOT / "shapes.json"
 # themes/*.json: a theme may name a "skin", the look the game puts on for its days
 THEMES_DIR = REPO_ROOT / "themes"

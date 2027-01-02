@@ -8,7 +8,7 @@ import "./Avatar.css";
  * sits on a colour picked from the name, so each player keeps their own.
  */
 export function Avatar({ name, picture, size = "sm" }:
-  { name: string; picture?: string | null; size?: "sm" | "lg" }) {
+  { name: string; picture?: string | null; size?: "xs" | "sm" | "lg" }) {
   const [broken, setBroken] = useState<string | null>(null);
   const initial = [...name.trim()][0]?.toUpperCase() ?? "?";
   return (

@@ -1,0 +1,257 @@
+"""Rooms in SQLite: who is in each, its board, and the words found on it together.
+
+A player is kept by the same id their progress is (deps.current_player). It never
+leaves the server: in a room they are a small number (`pid`) and the name they chose.
+"""
+
+from __future__ import annotations
+
+import json
+import random
+import sqlite3
+import threading
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS rooms (
+    code       TEXT PRIMARY KEY,
+    board      TEXT NOT NULL,                -- the board's id, "together-<n>"
+    round      INTEGER NOT NULL DEFAULT 1,   -- goes up with each new board
+    rev        INTEGER NOT NULL DEFAULT 1,   -- goes up with any change players should see
+    played     TEXT NOT NULL,                -- JSON: every board the room had
+    touched    INTEGER NOT NULL              -- the last time anyone was in it (unix)
+);
+CREATE TABLE IF NOT EXISTS room_players (
+    code       TEXT NOT NULL,
+    pid        INTEGER NOT NULL,             -- who they are in the room: 1, 2...
+    player_id  TEXT NOT NULL,
+    name       TEXT NOT NULL,
+    here       INTEGER NOT NULL DEFAULT 1,   -- 0: they left
+    seen       INTEGER NOT NULL,
+    PRIMARY KEY (code, pid),
+    UNIQUE (code, player_id)
+);
+CREATE INDEX IF NOT EXISTS room_players_player ON room_players(player_id);
+CREATE TABLE IF NOT EXISTS room_found (
+    id         INTEGER PRIMARY KEY,          -- the order they were found in
+    code       TEXT NOT NULL,
+    round      INTEGER NOT NULL,
+    board      TEXT NOT NULL,
+    word       TEXT NOT NULL,
+    cat        TEXT NOT NULL,
+    pid        INTEGER NOT NULL,             -- whoever was first
+    UNIQUE (code, round, word)
+);
+"""
+
+MAX_PLAYERS = 30
+# a room nobody came to for this long is deleted, names and all
+ROOM_TTL = 7 * 86400
+# seen within this long: they're in the room now. A client asks every few seconds.
+ONLINE = 25
+# how stale `seen` may get before a poll writes it, so most polls only read
+SEEN_EVERY = 8
+# five digits, never starting with 0: easy to call out across a shelter
+CODES = range(10000, 100000)
+
+
+class NoRoom(Exception):
+    pass
+
+
+class NotInRoom(Exception):
+    pass
+
+
+class RoomFull(Exception):
+    pass
+
+
+class RoomRepo:
+    def __init__(self, path: Path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self._db = sqlite3.connect(path, check_same_thread=False, timeout=10)
+        self._db.row_factory = sqlite3.Row
+        self._lock = threading.Lock()
+        with self._tx() as db:
+            db.executescript(SCHEMA)
+
+    @contextmanager
+    def _tx(self):
+        with self._lock, self._db:
+            yield self._db
+
+    @staticmethod
+    def now() -> int:
+        return int(time.time())
+
+    # --- coming and going -----------------------------------------------------
+
+    def create(self, player: str, name: str, boards: list[str]) -> dict:
+        """A new room on one of `boards`, with `player` in it."""
+        with self._tx() as db:
+            self._purge(db)
+            taken = {r["code"] for r in db.execute("SELECT code FROM rooms")}
+            code = next(c for c in iter(lambda: str(random.choice(CODES)), None) if c not in taken)
+            board = self._pick(db, boards, [], [player])
+            db.execute("INSERT INTO rooms (code, board, played, touched) VALUES (?, ?, ?, ?)",
+                       (code, board, json.dumps([board]), self.now()))
+            self._enter(db, code, player, name)
+            return self._view(db, code, player)
+
+    def join(self, code: str, player: str, name: str) -> dict:
+        """`player` enters, comes back, or changes their name."""
+        with self._tx() as db:
+            self._room(db, code)
+            self._enter(db, code, player, name)
+            return self._view(db, code, player)
+
+    def leave(self, code: str, player: str) -> None:
+        """Their finds, and the name on them, stay with the room."""
+        with self._tx() as db:
+            if db.execute("UPDATE room_players SET here = 0, seen = 0 WHERE code = ? AND player_id = ? AND here",
+                          (code, player)).rowcount:
+                self._bump(db, code)
+
+    # --- playing --------------------------------------------------------------
+
+    def view(self, code: str, player: str, rev: int | None = None) -> dict:
+        """The room as `player` sees it. With the `rev` they have and nothing new
+        since, only who is in it now: that's nearly every poll."""
+        with self._tx() as db:
+            room = self._room(db, code)
+            me = self._member(db, code, player)
+            now = self.now()
+            if now - me["seen"] >= SEEN_EVERY:
+                db.execute("UPDATE room_players SET seen = ? WHERE code = ? AND pid = ?", (now, code, me["pid"]))
+                db.execute("UPDATE rooms SET touched = ? WHERE code = ?", (now, code))
+            if rev == room["rev"]:
+                return {"rev": rev, "online": self._online(db, code)}
+            return self._view(db, code, player)
+
+    def board(self, code: str, player: str) -> tuple[str, int]:
+        """The room's board and round now."""
+        with self._tx() as db:
+            room = self._room(db, code)
+            self._member(db, code, player)
+            return room["board"], room["round"]
+
+    def add_found(self, code: str, player: str, round_: int, found: list[dict]) -> dict:
+        """`found`: [{w, cat}], already checked against the board of `round_`. The
+        first to send a word keeps it. Words of a round that's over are dropped."""
+        with self._tx() as db:
+            room, me = self._room(db, code), self._member(db, code, player)
+            if room["round"] == round_:
+                new = sum(db.execute(
+                    "INSERT OR IGNORE INTO room_found (code, round, board, word, cat, pid) VALUES (?, ?, ?, ?, ?, ?)",
+                    (code, round_, room["board"], f["w"], f["cat"], me["pid"])).rowcount for f in found)
+                if new:
+                    self._bump(db, code)
+            return self._view(db, code, player)
+
+    def next_board(self, code: str, player: str, round_: int, boards: list[str]) -> dict:
+        """A new board for everyone. Two players asking at once get one: only the
+        first still names the current round."""
+        with self._tx() as db:
+            room = self._room(db, code)
+            self._member(db, code, player)
+            if room["round"] == round_:
+                played = json.loads(room["played"])
+                board = self._pick(db, boards, played, self._here(db, code))
+                db.execute("UPDATE rooms SET board = ?, round = round + 1, played = ? WHERE code = ?",
+                           (board, json.dumps([*played, board]), code))
+                self._bump(db, code)
+            return self._view(db, code, player)
+
+    # --- accounts -------------------------------------------------------------
+
+    def move(self, src: str, dst: str) -> None:
+        """A player logged in: in their rooms they're the account from now on."""
+        with self._tx() as db:
+            db.execute("UPDATE OR IGNORE room_players SET player_id = ? WHERE player_id = ?", (dst, src))
+
+    def delete_player(self, player: str) -> None:
+        with self._tx() as db:
+            for r in db.execute("SELECT code FROM room_players WHERE player_id = ?", (player,)).fetchall():
+                self._bump(db, r["code"])
+            db.execute("DELETE FROM room_players WHERE player_id = ?", (player,))
+
+    # --- inside a transaction -------------------------------------------------
+
+    def _purge(self, db) -> None:
+        old = self.now() - ROOM_TTL
+        for table in ("room_players", "room_found"):
+            db.execute(f"DELETE FROM {table} WHERE code IN (SELECT code FROM rooms WHERE touched < ?)", (old,))
+        db.execute("DELETE FROM rooms WHERE touched < ?", (old,))
+
+    def _room(self, db, code: str) -> sqlite3.Row:
+        room = db.execute("SELECT * FROM rooms WHERE code = ? AND touched >= ?",
+                          (code, self.now() - ROOM_TTL)).fetchone()
+        if room is None:
+            raise NoRoom(code)
+        return room
+
+    @staticmethod
+    def _member(db, code: str, player: str) -> sqlite3.Row:
+        me = db.execute("SELECT * FROM room_players WHERE code = ? AND player_id = ? AND here", (code, player)).fetchone()
+        if me is None:
+            raise NotInRoom(code)
+        return me
+
+    def _enter(self, db, code: str, player: str, name: str) -> None:
+        known = db.execute("SELECT here FROM room_players WHERE code = ? AND player_id = ?", (code, player)).fetchone()
+        if not (known and known["here"]) and len(self._here(db, code)) >= MAX_PLAYERS:
+            raise RoomFull(code)
+        if known:
+            db.execute("UPDATE room_players SET name = ?, here = 1, seen = ? WHERE code = ? AND player_id = ?",
+                       (name, self.now(), code, player))
+        else:
+            # past the finds too: a deleted account's words mustn't pass to whoever comes next
+            pid = db.execute("SELECT max((SELECT coalesce(max(pid), 0) FROM room_players WHERE code = ?), "
+                             "(SELECT coalesce(max(pid), 0) FROM room_found WHERE code = ?)) + 1", (code, code)).fetchone()[0]
+            db.execute("INSERT INTO room_players (code, pid, player_id, name, seen) VALUES (?, ?, ?, ?, ?)",
+                       (code, pid, player, name, self.now()))
+        self._bump(db, code)
+
+    def _bump(self, db, code: str) -> None:
+        db.execute("UPDATE rooms SET rev = rev + 1, touched = ? WHERE code = ?", (self.now(), code))
+
+    @staticmethod
+    def _here(db, code: str) -> list[str]:
+        return [r["player_id"] for r in db.execute("SELECT player_id FROM room_players WHERE code = ? AND here", (code,))]
+
+    def _online(self, db, code: str) -> list[int]:
+        return [r["pid"] for r in db.execute("SELECT pid FROM room_players WHERE code = ? AND here AND seen > ? ORDER BY pid",
+                                             (code, self.now() - ONLINE))]
+
+    @staticmethod
+    def _pick(db, boards: list[str], played: list[str], players: list[str]) -> str:
+        """A board new to the room, and if there is one, to everybody in it: one
+        none of them found a word on in another room. All played: the one longest ago."""
+        new = [b for b in boards if b not in played]
+        if not new:
+            last = {b: i for i, b in enumerate(played)}
+            return min(boards, key=lambda b: last.get(b, -1))
+        marks = ",".join("?" * len(players))
+        known = {r["board"] for r in db.execute(
+            f"SELECT DISTINCT f.board FROM room_found f JOIN room_players p ON p.code = f.code AND p.pid = f.pid "
+            f"WHERE p.player_id IN ({marks})", players)}
+        return random.choice([b for b in new if b not in known] or new)
+
+    def _view(self, db, code: str, player: str) -> dict:
+        room = self._room(db, code)
+        found = db.execute("SELECT word, cat, pid FROM room_found WHERE code = ? AND round = ? ORDER BY id",
+                           (code, room["round"])).fetchall()
+        count = lambda pid, cat: sum(1 for f in found if f["pid"] == pid and f["cat"] == cat)
+        players = db.execute("SELECT pid, name, here, player_id FROM room_players WHERE code = ? ORDER BY pid",
+                             (code,)).fetchall()
+        return {
+            "code": code, "rev": room["rev"], "round": room["round"], "board": room["board"],
+            "me": next((p["pid"] for p in players if p["player_id"] == player), None),
+            "players": [{"id": p["pid"], "name": p["name"], "here": bool(p["here"]),
+                         "main": count(p["pid"], "main"), "bonus": count(p["pid"], "bonus")} for p in players],
+            "online": self._online(db, code),
+            "found": [{"w": f["word"], "cat": f["cat"], "by": f["pid"]} for f in found],
+        }
