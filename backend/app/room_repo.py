@@ -13,7 +13,10 @@ import threading
 import time
 from collections.abc import Callable
 from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
+
+from . import config
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS rooms (
@@ -22,7 +25,9 @@ CREATE TABLE IF NOT EXISTS rooms (
     round      INTEGER NOT NULL DEFAULT 1,   -- goes up with each new board
     rev        INTEGER NOT NULL DEFAULT 1,   -- goes up with any change players should see
     played     TEXT NOT NULL,                -- JSON: every board the room had
-    touched    INTEGER NOT NULL              -- the last time anyone was in it (unix)
+    touched    INTEGER NOT NULL,             -- the last time anyone was in it (unix)
+    opened     TEXT NOT NULL DEFAULT '',     -- the day it was opened
+    done       INTEGER NOT NULL DEFAULT 0    -- how many boards they found every main word of
 );
 CREATE TABLE IF NOT EXISTS room_players (
     code       TEXT NOT NULL,
@@ -52,7 +57,21 @@ CREATE TABLE IF NOT EXISTS live_boards (
     board      TEXT NOT NULL                 -- JSON, as Board.to_json
 );
 CREATE INDEX IF NOT EXISTS live_boards_code ON live_boards(code);
+CREATE TABLE IF NOT EXISTS room_log (        -- what's left of a deleted room, for the admin: numbers
+    opened     TEXT NOT NULL,                -- only, with nothing to tell whose room it was
+    done       INTEGER NOT NULL,
+    boards     INTEGER NOT NULL,             -- boards they found a word on
+    players    INTEGER NOT NULL,             -- who found a word, `guests` of them not logged in
+    guests     INTEGER NOT NULL,
+    words      INTEGER NOT NULL
+);
 """
+
+# each room as a row of `room_log`
+TALLY = """SELECT r.opened, r.done, count(DISTINCT f.round) AS boards, count(DISTINCT f.pid) AS players,
+    count(DISTINCT CASE WHEN p.player_id NOT LIKE 'user:%' THEN f.pid END) AS guests, count(f.id) AS words
+  FROM rooms r LEFT JOIN room_found f ON f.code = r.code
+  LEFT JOIN room_players p ON p.code = f.code AND p.pid = f.pid"""
 
 MAX_PLAYERS = 30
 # a room nobody came to for this long is deleted, names and all
@@ -93,6 +112,10 @@ class RoomRepo:
         self._lock = threading.Lock()
         with self._tx() as db:
             db.executescript(SCHEMA)
+            # sqlite3 opens no transaction for an ALTER: without this, stopping halfway would leave half of it
+            db.execute("BEGIN IMMEDIATE")
+            if "opened" not in {r["name"] for r in db.execute("PRAGMA table_info(rooms)")}:
+                self._add_counts(db)
 
     @contextmanager
     def _tx(self):
@@ -106,7 +129,7 @@ class RoomRepo:
     # --- coming and going -----------------------------------------------------
 
     def purge(self) -> None:
-        """Delete the rooms nobody came to for a week."""
+        """Delete the rooms nobody came to for a week. Their numbers stay, in `room_log`."""
         with self._tx() as db:
             self._purge(db)
 
@@ -118,8 +141,8 @@ class RoomRepo:
             taken = {r["code"] for r in db.execute("SELECT code FROM rooms")}
             code = next(c for c in iter(lambda: str(random.choice(CODES)), None) if c not in taken)
             board = (self._take_live(db, code) if live else None) or self._pick(db, boards, [], [player])
-            db.execute("INSERT INTO rooms (code, board, played, touched) VALUES (?, ?, ?, ?)",
-                       (code, board, json.dumps([board]), self.now()))
+            db.execute("INSERT INTO rooms (code, board, played, touched, opened) VALUES (?, ?, ?, ?, ?)",
+                       (code, board, json.dumps([board]), self.now(), config.today()))
             self._enter(db, code, player, name)
             return self._view(db, code, player)
 
@@ -163,17 +186,21 @@ class RoomRepo:
             self._member(db, code, player)
             return room["board"], room["round"]
 
-    def add_found(self, code: str, player: str, round_: int, found: list[dict]) -> dict:
-        """`found`: [{w, cat}], already checked against the board of `round_`. The
-        first to send a word keeps it. Words of a round that's over are dropped."""
+    def add_found(self, code: str, player: str, round_: int, found: list[dict], total: int) -> dict:
+        """`found`: [{w, cat}], already checked against the board of `round_`, which has
+        `total` main words. The first to send a word keeps it. Words of a round that's
+        over are dropped."""
         with self._tx() as db:
             room, me = self._room(db, code), self._member(db, code, player)
             if room["round"] == round_:
+                left = total - self._mains(db, code, round_)
                 new = sum(db.execute(
                     "INSERT OR IGNORE INTO room_found (code, round, board, word, cat, pid) VALUES (?, ?, ?, ?, ?, ?)",
                     (code, round_, room["board"], f["w"], f["cat"], me["pid"])).rowcount for f in found)
                 if new:
                     self._bump(db, code)
+                if left > 0 and self._mains(db, code, round_) >= total:
+                    db.execute("UPDATE rooms SET done = done + 1 WHERE code = ?", (code,))
             return self._view(db, code, player)
 
     def next_board(self, code: str, player: str, round_: int, boards: list[str],
@@ -225,8 +252,27 @@ class RoomRepo:
 
     # --- inside a transaction -------------------------------------------------
 
+    @staticmethod
+    def _add_counts(db) -> None:
+        """A database from before the admin's counts: the rooms in it get what can still be
+        told (the last day someone was there, and the boards made live that were finished)."""
+        db.execute("ALTER TABLE rooms ADD COLUMN opened TEXT NOT NULL DEFAULT ''")
+        db.execute("ALTER TABLE rooms ADD COLUMN done INTEGER NOT NULL DEFAULT 0")
+        for r in db.execute("SELECT code, touched FROM rooms").fetchall():
+            db.execute("UPDATE rooms SET opened = ? WHERE code = ?",
+                       (datetime.fromtimestamp(r["touched"], config.ISRAEL).date().isoformat(), r["code"]))
+        db.execute("""UPDATE rooms SET done = (SELECT count(*) FROM live_boards b WHERE b.code = rooms.code
+            AND (SELECT count(*) FROM room_found f WHERE f.code = b.code AND f.board = b.id AND f.cat = 'main')
+                = (SELECT count(*) FROM json_each(b.board, '$.main')))""")
+
+    @staticmethod
+    def _mains(db, code: str, round_: int) -> int:
+        return db.execute("SELECT count(*) FROM room_found WHERE code = ? AND round = ? AND cat = 'main'",
+                          (code, round_)).fetchone()[0]
+
     def _purge(self, db) -> None:
         old = self.now() - ROOM_TTL
+        db.execute(f"INSERT INTO room_log {TALLY} WHERE r.touched < ? GROUP BY r.code", (old,))
         for table in ("room_players", "room_found", "live_boards"):
             db.execute(f"DELETE FROM {table} WHERE code IN (SELECT code FROM rooms WHERE touched < ?)", (old,))
         db.execute("DELETE FROM rooms WHERE touched < ?", (old,))

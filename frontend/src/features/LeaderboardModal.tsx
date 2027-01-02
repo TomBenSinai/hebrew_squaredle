@@ -4,7 +4,7 @@ import type { DayRow, DoneRow, Leaderboard, MyPlace, Ranked, StreakRow, User } f
 import { Button, GridIcon, Loader, Modal, SheetBody } from "../components";
 import { playerId, progressStore } from "../state/progressStore";
 import { Avatar } from "./Avatar";
-import { AwardBadges, AwardModal, type ShownAward } from "./Award";
+import { AwardBadge, AwardModal, type ShownAward } from "./Award";
 import "./LeaderboardModal.css";
 
 interface Props {
@@ -166,7 +166,7 @@ function Row({ row, index, onAward, children }:
           ? <><span className="avatar sm empty" aria-hidden="true" />
               <span className="leadname">אתם <span className="leadtag">כאן הייתם</span></span></>
           : <><Avatar name={row.name} picture={row.picture} /><bdi className="leadname">{row.name}</bdi>
-              <AwardBadges badges={row.badges} helped={row.helped} name={row.name} onOpen={onAward} /></>}
+              <AwardBadge badges={row.badges} helped={row.helped} name={row.name} onOpen={onAward} /></>}
       </span>
       <span className="leadscore">{children}</span>
     </li>
@@ -175,10 +175,11 @@ function Row({ row, index, onAward, children }:
 
 function DayScore({ row, total }: { row: DayRow; total: number }) {
   return (
-    <>
-      {row.done ? <b>הושלם ✓</b> : <><b>{row.main}</b>/{total}</>}
-      {row.bonus > 0 && <span className="leadbonus">+{row.bonus}</span>}
-    </>
+    <span className="leadday">
+      {row.done ? <b className="leaddone" role="img" aria-label="הושלם" title="הושלם">✓</b>
+        : <span><b>{row.main}</b>/{total}</span>}
+      {row.bonus > 0 && <span className="leadbonus" dir="ltr">+{row.bonus}</span>}
+    </span>
   );
 }
 

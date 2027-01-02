@@ -1,5 +1,5 @@
 import type {
-  AdminDay, AdminStats, AuthInfo, CellCounts, CheckResult, DayProgress, DaysResponse, DayStats, Definition, FoundWord, GiftResult, Leaderboard,
+  AdminDay, AdminRooms, AdminStats, AuthInfo, CellCounts, CheckResult, DayProgress, DaysResponse, DayStats, Definition, FoundWord, GiftResult, Leaderboard,
   PublicBoard, Room, RoomPoll, User, WordChoice,
 } from "./types";
 
@@ -92,6 +92,7 @@ export const api = {
   admin: {
     stats: (days: number, mini: boolean) =>
       request<AdminStats>(`/admin/stats?days=${days}&mini=${mini}`, { cache: "no-store" }),
+    rooms: (days: number) => request<AdminRooms>(`/admin/rooms?days=${days}`, { cache: "no-store" }),
     /** thanks everyone known to have reported the word */
     thank: (word: string, kind: "missing" | "odd") => post<{ thanked: number }>("/admin/thank", { word, kind }),
     /** the answer on words players miss; null takes it back */

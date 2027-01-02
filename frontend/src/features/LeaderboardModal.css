@@ -63,7 +63,11 @@
 .avatar.empty { background: none; box-shadow: none; border: 1.5px dashed var(--muted); opacity: .6; }
 .leadscore { color: var(--muted); font-size: .92rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .leadscore b { color: var(--ink); }
-.leadbonus { margin-inline-start: 6px; color: var(--amber); font-weight: 600; }
+/* today's: the words found, or a check for all of them, over the bonus words. One
+   narrow column, so the names get the width */
+.leadday { display: grid; place-items: center; align-content: center; gap: 2px; min-width: 2.6rem; min-height: 2.25rem; line-height: 1.15; }
+.leaddone { font-size: 1.25rem; line-height: .85; }
+.leadbonus { color: var(--amber); font-weight: 600; font-size: .85rem; }
 /* השלמות: two columns of numbers, the one ranked by in full ink. Their names
    above are the switch between them, and sit exactly over the numbers. */
 .leadcols, .leadnums { --col: 2.75rem; display: grid; grid-template-columns: var(--col) var(--col); }
@@ -79,7 +83,14 @@
 .leadsort:focus-visible { outline: 3px solid var(--cobalt); outline-offset: -2px; border-radius: 4px; }
 .leadnums { align-items: baseline; text-align: center; font-size: 1.02rem; }
 .leadnums .on { font-family: var(--display); font-weight: 800; font-size: 1.2rem; color: var(--ink); }
-.leadlist.done .leadrow { grid-template-columns: 1.7em 1fr auto; gap: 8px; }
+.leadlist.done .leadrow { grid-template-columns: minmax(1.7em, auto) 1fr auto; gap: 8px; }
+/* a phone: everything around the name draws in, to leave it the width */
+@media (max-width: 430px) {
+  .leadrow, .leadlist.done .leadrow { grid-template-columns: minmax(1.5em, auto) 1fr auto; gap: 7px; }
+  .leadwho { gap: 6px; }
+  .leadname { font-size: 1rem; }
+  .leadcols, .leadnums { --col: 2.2rem; }
+}
 /* a small phone: the faces make way for the names */
 @media (max-width: 374px) {
   .leadlist.done :is(.avatar, .leadtag) { display: none; }

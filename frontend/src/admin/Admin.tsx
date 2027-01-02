@@ -1,21 +1,26 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { api, ApiError } from "../api/client";
 import type { AdminCandidate, AdminDay, AdminDayRow, AdminMiss, AdminReport, AdminStats, AdminWord, WordChoice } from "../api/types";
 import { Loader } from "../components";
 import { shortDate, weekday } from "../lib/dates";
+import { Choice, count, DayBars, num, pct, Section, share, Stat } from "./parts";
+import { Rooms } from "./Rooms";
 import { Swipe, type SwipeCard } from "./Swipe";
 import "./Admin.css";
 
 const RANGES = [14, 30, 90];
 
-const num = (n: number) => n.toLocaleString("he-IL");
-const pct = (part: number, whole: number) => (whole ? `${Math.round((100 * part) / whole)}%` : "–");
-const share = (s: number | null) => (s === null ? "–" : `${Math.round(100 * s)}%`);
-/** "1 player" needs its own form in Hebrew */
-const count = (n: number, one: string, many: string) => (n === 1 ? one : `${num(n)} ${many}`);
+const TABS = [
+  ["now", "סקירה"], ["boards", "לוחות"], ["words", "מילים"], ["reports", "דיווחים"], ["people", "שחקנים"], ["rooms", "משותף"],
+] as const;
+type Tab = (typeof TABS)[number][0];
+
+/** The tab is in the address (#words), so a reload stays on it. */
+const tabInUrl = (): Tab => TABS.find(([t]) => t === location.hash.slice(1))?.[0] ?? "now";
 
 /** The owner's panel at /admin (backend/app/admin.py says who that is, and counts). */
 export default function Admin() {
+  const [tab, setTab] = useState<Tab>(tabInUrl);
   const [mini, setMini] = useState(false);
   const [range, setRange] = useState(30);
   const [stats, setStats] = useState<AdminStats | null>(null);
@@ -23,8 +28,17 @@ export default function Admin() {
   const [tick, setTick] = useState(0);
   // the board whose words show; null: the newest
   const [picked, setPicked] = useState<string | null>(null);
+  // today's words stay covered until asked for: the admin plays too. Kept here, so going
+  // to another tab and back doesn't cover them again
+  const [peek, setPeek] = useState<string | null>(null);
+  const page = useRef<HTMLDivElement>(null);
 
   useEffect(() => { document.title = "ניהול · ריבועון"; }, []);
+  useEffect(() => {
+    const moved = () => setTab(tabInUrl());
+    window.addEventListener("hashchange", moved);
+    return () => window.removeEventListener("hashchange", moved);
+  }, []);
   useEffect(() => {
     let stale = false;
     api.admin.stats(range, mini)
@@ -51,69 +65,68 @@ export default function Admin() {
     );
   }
 
+  const go = (t: Tab) => {
+    setTab(t);
+    history.replaceState(null, "", `#${t}`);
+    page.current?.scrollTo(0, 0);
+  };
+  const refresh = () => setTick(t => t + 1);
   const dayId = picked ?? stats.series.at(-1)?.id ?? null;
+  // what waits for an answer
+  const waiting: Partial<Record<Tab, number>> = {
+    words: stats.candidates.length, reports: stats.reports.missing.filter(r => !r.choice).length,
+  };
   return (
-    <div className="adm">
+    <div className="adm" ref={page}>
       <div className="admpage">
         <header className="admtop">
           <h1 aria-label="ניהול">{[..."ניהול"].map((ch, i) => <i key={i} aria-hidden="true">{ch}</i>)}</h1>
-          <Choice label="משחק" value={mini} options={[[false, "ריבועון"], [true, "ריבועוני"]]}
-            onPick={m => { setMini(m); setPicked(null); }} />
           <span className="admtopend">
-            <button type="button" className="pill" onClick={() => setTick(t => t + 1)}>רענון</button>
+            <button type="button" className="pill" onClick={refresh}>רענון</button>
             <a className="pill" href="/">למשחק</a>
           </span>
         </header>
+        <div className="admtabs" role="tablist" aria-label="חלקים">
+          {TABS.map(([t, text]) => (
+            <button key={t} type="button" role="tab" id={`admtab-${t}`} aria-selected={t === tab} aria-controls="admpanel"
+              onClick={() => go(t)}>
+              {text}{!!waiting[t] && <b aria-label={`${num(waiting[t]!)} מחכות לתשובה`}>{num(waiting[t]!)}</b>}
+            </button>
+          ))}
+        </div>
+        <div className="admpicks">
+          {tab !== "rooms" && <Choice label="משחק" value={mini} options={[[false, "ריבועון"], [true, "ריבועוני"]]}
+            onPick={m => { setMini(m); setPicked(null); }} />}
+          <Choice label="טווח" value={range} options={RANGES.map(n => [n, `${n} ימים`])} onPick={setRange} />
+        </div>
         {error && <p className="admerr" role="alert">הרענון נכשל. אלה הנתונים האחרונים שנטענו.</p>}
 
-        <Today stats={stats} />
-        <Trend stats={stats} range={range} onRange={setRange} picked={dayId} onPick={setPicked} />
-        {dayId && <div className="admboard"><DayCard id={dayId} tick={tick} onPick={setPicked} /></div>}
-        <Standouts stats={stats} />
-        <Candidates stats={stats} onChosen={() => setTick(t => t + 1)} />
-        <Section title="ניחושים שגויים" note="מילים שניסו ולא ברשימה, בכל הלוחות בטווח. מילה אמיתית שחוזרת כאן כנראה חסרה במילון.">
-          <Misses rows={stats.misses} wide />
-        </Section>
-        <Reports stats={stats} onChange={() => setTick(t => t + 1)} />
-        <People stats={stats} />
-        <Places stats={stats} />
-        <Boards stats={stats} onPick={setPicked} />
+        <div role="tabpanel" id="admpanel" aria-labelledby={`admtab-${tab}`}>
+          {tab === "now" && <>
+            <Today stats={stats} />
+            <Trend stats={stats} picked={dayId} onPick={setPicked} onOpen={() => go("boards")} />
+          </>}
+          {tab === "boards" && <>
+            {dayId && <DayCard id={dayId} tick={tick} onPick={setPicked} peek={peek} onPeek={setPeek} />}
+            <Boards stats={stats} onPick={id => { setPicked(id); page.current?.scrollTo(0, 0); }} />
+          </>}
+          {tab === "words" && <>
+            <Candidates stats={stats} onChosen={refresh} />
+            <Standouts stats={stats} />
+            <Section title="ניחושים שגויים" note="מילים שניסו ולא ברשימה, בכל הלוחות בטווח. מילה אמיתית שחוזרת כאן כנראה חסרה במילון.">
+              <Misses rows={stats.misses} wide />
+            </Section>
+          </>}
+          {tab === "reports" && <Reports stats={stats} onChange={refresh} />}
+          {tab === "people" && <><People stats={stats} /><Places stats={stats} /></>}
+          {tab === "rooms" && <Rooms range={range} tick={tick} />}
+        </div>
 
-        <footer className="admfoot">
+        {tab !== "rooms" && <footer className="admfoot">
           שחקן נספר אחרי שמצא מילה אחת לפחות ביום של הלוח. אורח הוא דפדפן ולא אדם: מי ששיחק בשני מכשירים בלי
           להתחבר נספר פעמיים. הנתונים היומיים נספרים מ-{shortDate(stats.since)}.
-        </footer>
+        </footer>}
       </div>
-    </div>
-  );
-}
-
-function Choice<T extends string | number | boolean>({ label, value, options, onPick }:
-  { label: string; value: T; options: [T, string][]; onPick: (v: T) => void }) {
-  return (
-    <div className="admchoice" role="group" aria-label={label}>
-      {options.map(([v, text]) => (
-        <button key={String(v)} type="button" aria-pressed={v === value} onClick={() => onPick(v)}>{text}</button>
-      ))}
-    </div>
-  );
-}
-
-/** A ruled section: its title and note in the side column, the content beside them. */
-function Section({ title, note, end, children }: { title: string; note?: ReactNode; end?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="admsec">
-      <div className="admside"><h2>{title}</h2>{note && <p className="admnote">{note}</p>}{end}</div>
-      <div className="admmain">{children}</div>
-    </section>
-  );
-}
-
-function Stat({ value, label, sub }: { value: string; label: string; sub?: string }) {
-  return (
-    <div className="admstat">
-      <dt>{label}</dt>
-      <dd><b>{value}</b>{sub && <small>{sub}</small>}</dd>
     </div>
   );
 }
@@ -165,52 +178,22 @@ function Today({ stats }: { stats: AdminStats }) {
   );
 }
 
-/** Players per day, logged-in under guests. Time runs left to right; a tap picks the day below. */
-function Trend({ stats, range, onRange, picked, onPick }:
-  { stats: AdminStats; range: number; onRange: (n: number) => void; picked: string | null; onPick: (id: string) => void }) {
-  const { series, mini } = stats;
-  const [hover, setHover] = useState<string | null>(null);
-  const shown = series.find(r => r.id === (hover ?? picked)) ?? series.at(-1);
-  const top = Math.max(1, ...series.map(r => r.players));
-  const every = Math.ceil(series.length / 7);
+/** Players per day. A tap picks a day, and from there its board opens. */
+function Trend({ stats, picked, onPick, onOpen }:
+  { stats: AdminStats; picked: string | null; onPick: (id: string) => void; onOpen: () => void }) {
+  const day = stats.series.find(r => r.id === picked);
   return (
     <Section title="שחקנים ביום"
-      end={<Choice label="טווח" value={range} options={RANGES.map(n => [n, `${n} ימים`])} onPick={onRange} />}>
-      <div className="admlegend">
-        {!mini && <><span><i className="users" />מחוברים</span><span><i className="guests" />אורחים</span></>}
-        {shown && (
-          <span className="admread" aria-live="polite">
-            <b>{weekday(shown.date)} {shortDate(shown.date)}: {num(shown.players)}</b>
-            {!mini && ` (${num(shown.users)} מחוברים, ${num(shown.guests)} אורחים)`}
-          </span>
-        )}
-      </div>
-      <div className="admchart" dir="ltr" onPointerLeave={() => setHover(null)}>
-        <span className="admmax">{num(top)}</span>
-        <div className="admbars">
-          {series.map((r, i) => (
-            <button key={r.id} type="button" aria-pressed={r.id === picked}
-              aria-label={`${shortDate(r.date)}: ${count(r.players, "שחקן אחד", "שחקנים")}, ${num(r.users)} מחוברים`}
-              onPointerEnter={() => setHover(r.id)} onFocus={() => setHover(r.id)} onBlur={() => setHover(null)}
-              onClick={() => onPick(r.id)}>
-              <span className="admcol">
-                {r.guests > 0 && <i className="guests" style={{ height: `${(100 * r.guests) / top}%` }} />}
-                {r.users > 0 && <i className="users" style={{ height: `${(100 * r.users) / top}%` }} />}
-              </span>
-              <span className="admtick">{(series.length - 1 - i) % every === 0 ? shortDate(r.date) : ""}</span>
-            </button>
-          ))}
-        </div>
-      </div>
+      end={day && <button type="button" className="pill" onClick={onOpen}>ללוח של {weekday(day.date)} {shortDate(day.date)}</button>}>
+      <DayBars rows={stats.series} guests={!stats.mini} picked={picked} onPick={onPick} />
     </Section>
   );
 }
 
-function DayCard({ id, tick, onPick }: { id: string; tick: number; onPick: (id: string) => void }) {
+function DayCard({ id, tick, onPick, peek, onPeek }:
+  { id: string; tick: number; onPick: (id: string) => void; peek: string | null; onPeek: (id: string) => void }) {
   const [day, setDay] = useState<AdminDay | null>(null);
   const [failed, setFailed] = useState(false);
-  // today's words stay covered until asked for: the admin plays too
-  const [peek, setPeek] = useState<string | null>(null);
   useEffect(() => {
     let stale = false;
     setFailed(false);
@@ -254,7 +237,7 @@ function DayCard({ id, tick, onPick }: { id: string; tick: number; onPick: (id: 
           {covered ? (
             <div className="admcover">
               <p>כאן מופיעות המילים של הלוח של היום, ועוד לא סיימתם אותו.</p>
-              <button type="button" className="btn" onClick={() => setPeek(day.id)}>הצגת המילים</button>
+              <button type="button" className="btn" onClick={() => onPeek(day.id)}>הצגת המילים</button>
             </div>
           ) : (
             <div className="admcols">
@@ -531,7 +514,7 @@ function Standouts({ stats }: { stats: AdminStats }) {
   const { most, hardest, bonus } = stats.words;
   return (
     <Section title="מילים בולטות בטווח"
-      note="לפי כל הלוחות בטווח שנבחר למעלה, בלי היום. רק מילים שהיו אצל 10 שחקנים לפחות.">
+      note="לפי כל הלוחות בטווח, בלי היום. רק מילים שהיו אצל 10 שחקנים לפחות.">
       <div className="admcols three">
         <div><h3>נמצאו הכי הרבה</h3><p className="admnote">לפי מספר השחקנים שמצאו.</p>
           <Words rows={most} of={r => r.seen} /></div>
@@ -576,10 +559,7 @@ function Boards({ stats, onPick }: { stats: AdminStats; onPick: (id: string) => 
             {[...stats.series].reverse().map(r => (
               <tr key={r.id}>
                 <th scope="row">
-                  <button type="button" onClick={() => {
-                    onPick(r.id);
-                    document.querySelector(".admboard")?.scrollIntoView({ block: "start" });
-                  }}>{weekday(r.date)} {shortDate(r.date)}</button>
+                  <button type="button" onClick={() => onPick(r.id)}>{weekday(r.date)} {shortDate(r.date)}</button>
                   {about(r) && <small>{about(r)}</small>}
                 </th>
                 <td>{num(r.players)}</td><td>{num(r.users)}</td>{!stats.mini && <td>{num(r.guests)}</td>}

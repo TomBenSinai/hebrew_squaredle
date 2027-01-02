@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Helped } from "../api/types";
 import { Button, Modal } from "../components";
 import { Hanukkiah } from "./Hanukkiah";
@@ -41,20 +41,32 @@ const HELPED: ["missing" | "odd", string][] = [["missing", "הצעות להוס�
 
 const isAward = (b: string): b is AwardName => b in AWARDS;
 
-/** A player's awards after their name; each opens its card. */
-export function AwardBadges({ badges, helped, name, onOpen }:
+/**
+ * A player's awards after their name: one medal, and how many more there are, so the
+ * name keeps its room however many they have. Opens the card, which has them all.
+ */
+export function AwardBadge({ badges, helped, name, onOpen }:
   { badges?: string[]; helped?: Helped; name: string; onOpen: (a: ShownAward) => void }) {
-  return <>{badges?.filter(isAward).map(b => (
-    <button key={b} type="button" className="awardbadge" aria-label={`הפרס ${AWARDS[b].title} של ${name}`}
-      title={AWARDS[b].title} onClick={() => onOpen({ award: b, name, helped: b === "words" ? helped : undefined })}>{AWARDS[b].emblem}</button>
-  ))}</>;
+  const all = badges?.filter(isAward) ?? [];
+  if (!all.length) return null;
+  const titles = all.map(b => AWARDS[b].title).join(", ");
+  return (
+    <button type="button" className="awardbadge" title={titles}
+      aria-label={`${all.length === 1 ? "הפרס" : "הפרסים"} של ${name}: ${titles}`}
+      onClick={() => onOpen({ award: all[0], all, name, helped })}>
+      {AWARDS[all[0]].emblem}
+      {all.length > 1 && <span className="awardmore" dir="ltr">+{all.length - 1}</span>}
+    </button>
+  );
 }
 
 export interface ShownAward {
   award: AwardName;
+  /** every award they have, to go between in the card */
+  all?: AwardName[];
   /** whose it is */
   name?: string;
-  /** the words it was given for */
+  /** the words מילה טובה was given for */
   helped?: Helped;
   /** just given to this player, for these words */
   thanks?: string[];
@@ -66,15 +78,28 @@ export function AwardModal({ shown, onClose }: { shown: ShownAward | null; onClo
   const last = useRef<ShownAward | null>(null);
   if (shown) last.current = shown;
   const [rolls, setRolls] = useState(0);
+  // the one picked in the card, for a player with several; each opening starts at the first
+  const [picked, setPicked] = useState<AwardName | null>(null);
+  useEffect(() => { if (shown) setPicked(null); }, [shown]);
   const s = last.current;
-  const a = s && AWARDS[s.award];
+  const award = s && (picked ?? s.award);
+  const a = award && AWARDS[award];
   return (
     <Modal open={!!shown} onClose={onClose} title={s?.thanks ? "תודה!" : a?.title ?? ""} sheetClassName="awardcard" layer={30}>
       {s && a && (
         <div className="awardbody">
-          <button type="button" className={`awardstage ${s.award}`} aria-label="לגלגל שוב" onClick={() => setRolls(n => n + 1)}>
-            <span key={rolls} className="awardcoin">{a.emblem}</span>
+          <button type="button" className={`awardstage ${award}`} aria-label="לגלגל שוב" onClick={() => setRolls(n => n + 1)}>
+            <span key={`${award}${rolls}`} className="awardcoin">{a.emblem}</span>
           </button>
+          {s.all && s.all.length > 1 && (
+            <div className="awardpick" role="group" aria-label="הפרסים">
+              {s.all.map(b => (
+                <button key={b} type="button" aria-pressed={b === award} onClick={() => setPicked(b)}>
+                  {AWARDS[b].emblem}{AWARDS[b].title}
+                </button>
+              ))}
+            </div>
+          )}
           {s.thanks ? <>
             <p className="awardhow">{s.thanks.length === 1 ? "המילה שדיווחתם עליה עזרה" : "המילים שדיווחתם עליהן עזרו"} לנו
               לשפר את המשחק: <b>{s.thanks.join(", ")}</b>.</p>
@@ -82,7 +107,7 @@ export function AwardModal({ shown, onClose }: { shown: ShownAward | null; onClo
           </> : <>
             {s.name && <p className="awardwho">הפרס של <bdi>{s.name}</bdi></p>}
             <p className="awardhow">{a.how}</p>
-            {s.helped && (
+            {award === "words" && s.helped && (
               <dl className="awardwords">
                 {HELPED.map(([kind, said]) => s.helped![kind] && (
                   <div key={kind}><dt>{said}</dt><dd>{s.helped![kind]!.map(w => <b key={w}>{w}</b>)}</dd></div>
