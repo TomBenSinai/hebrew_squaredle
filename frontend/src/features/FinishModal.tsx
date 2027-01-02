@@ -7,6 +7,8 @@ import { countText } from "../lib/scoring";
 import { Avatar } from "./Avatar";
 import { Hanukkiah } from "./Hanukkiah";
 import { NIGHTS } from "../lib/hanukkah";
+import { IsraelFlag } from "../components/IsraelFlag";
+import { MAMAD_SLOGAN } from "../lib/mamad";
 import "./FinishModal.css";
 import "./LeaderboardModal.css";
 
@@ -27,6 +29,8 @@ interface Props {
   mini?: boolean;
   /** a Hanukkah board: which of the eight (by day) this player has solved */
   hanukkah?: number[];
+  /** a shelter board: opens the list of them, for the next one */
+  onMamad?: () => void;
 }
 
 const CONFETTI = 30;
@@ -37,7 +41,7 @@ const COLORS = ["var(--amber-fill)", "var(--cobalt)", "var(--hint-sort)", "var(-
  * The board is solved: a shower of the board's own letters, what the player
  * found, and on today's board their place and streak.
  */
-export function FinishModal({ open, onClose, board, bonus, isToday, user, onLeaders, onAccount, onShare, mini, hanukkah }: Props) {
+export function FinishModal({ open, onClose, board, bonus, isToday, user, onLeaders, onAccount, onShare, mini, hanukkah, onMamad }: Props) {
   const [lead, setLead] = useState<Leaderboard | null>(null);
   // a flag, not the callback: the parent makes a new one each render, which would refetch
   const hasLeaders = !!onLeaders;
@@ -94,6 +98,8 @@ export function FinishModal({ open, onClose, board, bonus, isToday, user, onLead
           <span className="finishsharecta"><ShareIcon />שתפו את התוצאה</span>
         </button>
 
+        {onMamad && <p className="finishmamad"><IsraelFlag />{MAMAD_SLOGAN}</p>}
+
         {hanukkah && <EightCandles solved={hanukkah} listed={!!user?.nickname} />}
 
         {board.bonusTotal > 0 && (bonusLeft > 0
@@ -131,13 +137,14 @@ export function FinishModal({ open, onClose, board, bonus, isToday, user, onLead
             <Button onClick={onAccount}>{user ? "הוספת השם שלי" : "להתחבר ולהופיע בטבלה"}</Button>
           </div>
         )}
-        {!isToday && <p className="finishfine">לוחות מהארכיון לא נכנסים לטבלת המובילים, אבל הם נשמרים אצלכם.</p>}
+        {!isToday && <p className="finishfine">{onMamad ? "לוחות הממ״ד" : "לוחות מהארכיון"} לא נכנסים לטבלת המובילים, אבל הם נשמרים אצלכם.</p>}
 
         <div className="finishactions">
+          {onMamad && <Button onClick={onMamad}>ללוח הבא</Button>}
           {!missed && isToday && onLeaders && <Button onClick={onLeaders}>לטבלת המובילים</Button>}
           {missed
             ? <button type="button" className="linkish finishlater" onClick={onClose}>אולי אחר כך</button>
-            : <Button onClick={onClose}>{isToday && onLeaders ? "סגירה" : "יופי"}</Button>}
+            : <Button onClick={onClose}>{onMamad || (isToday && onLeaders) ? "סגירה" : "יופי"}</Button>}
         </div>
       </SheetBody>
     </Modal>

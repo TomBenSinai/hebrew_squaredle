@@ -66,3 +66,39 @@
 :root[data-skin="hanukkah"] .tile.on {
   box-shadow: 0 0 0 2px var(--amber-fill), 0 0 18px -3px var(--glow);
 }
+
+/* ---------------------------------------------------------------- the shelter boards
+   The flag's blue and white (themes/mamad.json). Bonus words keep the plain amber. */
+:root[data-skin="mamad"] {
+  --ground: #EAF0FA;
+  --paper: #FFFFFF;
+  --ink: #0B2A6B;
+  --muted: #55658C;
+  --line: #C8D4EC;
+  --cobalt: #0038B8;
+  --cobalt-ink: #FFFFFF;
+  --cobalt-soft: #DAE5FA;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-skin="mamad"]:not([data-theme="light"]) {
+    --ground: #070D1E;
+    --paper: #121C38;
+    --ink: #EEF3FF;
+    --muted: #98A6C8;
+    --line: #26345C;
+    --cobalt: #8FB4FF;
+    --cobalt-ink: #071130;
+    --cobalt-soft: #26386B;
+  }
+}
+:root[data-skin="mamad"][data-theme="dark"] {
+  --ground: #070D1E;
+  --paper: #121C38;
+  --ink: #EEF3FF;
+  --muted: #98A6C8;
+  --line: #26345C;
+  --cobalt: #8FB4FF;
+  --cobalt-ink: #071130;
+  --cobalt-soft: #26386B;
+}
+:root[data-skin="mamad"] .masthead { border-bottom-color: var(--cobalt); }

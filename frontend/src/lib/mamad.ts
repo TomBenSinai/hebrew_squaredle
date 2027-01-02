@@ -1,0 +1,32 @@
+import { api } from "../api/client";
+import type { PublicBoard } from "../api/types";
+
+/**
+ * The shelter boards (ממ"ד): "mamad-1" and on, where the big board's id is its
+ * date. They belong to no day, like MAMAD in backend/app/boards.py.
+ */
+export const isMamad = (id: string) => /^mamad-\d+$/.test(id);
+
+export const MAMAD_SLOGAN = "יחד ננצח";
+
+const held = new Map<string, Promise<PublicBoard>>();
+
+/**
+ * A board from the server; a shelter board is kept once it came. Reception in a
+ * shelter is poor, so they're all fetched ahead (preloadMamad), and moving
+ * between them needs no network while the page stays open.
+ */
+export function loadBoard(id: string): Promise<PublicBoard> {
+  if (!isMamad(id)) return api.board(id);
+  let board = held.get(id);
+  if (!board) {
+    board = api.board(id);
+    held.set(id, board);
+    board.catch(() => held.delete(id));        // it didn't come: the next ask tries again
+  }
+  return board;
+}
+
+export function preloadMamad(ids: string[]) {
+  for (const id of ids) loadBoard(id).catch(() => {});
+}

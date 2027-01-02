@@ -12,6 +12,10 @@ REPO_ROOT = Path(os.environ.get("RIBUON_ROOT", Path(__file__).resolve().parents[
 BOARDS_DIR = Path(os.environ.get("RIBUON_BOARDS", REPO_ROOT / "boards" / "daily"))
 # ריבועוני, the small daily board for logged-in players (generate_days.py --mini)
 MINI_DIR = Path(os.environ.get("RIBUON_MINI_BOARDS", REPO_ROOT / "boards" / "mini"))
+# the shelter boards (generate_days.py --pack mamad): in the public repo, since they
+# aren't ranked. RIBUON_MAMAD=0 takes them off the site; what was played still saves.
+MAMAD_DIR = Path(os.environ.get("RIBUON_MAMAD_BOARDS", REPO_ROOT / "boards" / "mamad"))
+MAMAD_ON = (os.environ.get("RIBUON_MAMAD") or "1") != "0"
 SHAPES_FILE = REPO_ROOT / "shapes.json"
 # themes/*.json: a theme may name a "skin", the look the game puts on for its days
 THEMES_DIR = REPO_ROOT / "themes"

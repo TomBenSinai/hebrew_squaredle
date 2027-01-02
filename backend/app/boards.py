@@ -62,8 +62,27 @@ MINI = "mini-"
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
+# the shelter boards, "mamad-1" and on: they belong to no day, so they're open to
+# everyone at any time and never reach the leaderboard (Day.on_its_day is false)
+_MAMAD = re.compile(r"mamad-([1-9]\d?)")
+
+
 def is_mini(board_id: str) -> bool:
     return board_id.startswith(MINI)
+
+
+def mamad_number(board_id: str) -> int | None:
+    """3 for "mamad-3"; None for any other board."""
+    m = _MAMAD.fullmatch(board_id)
+    return int(m[1]) if m else None
+
+
+def mamad_boards() -> list["Day"]:
+    """The shelter boards on offer, in order; none when they're switched off."""
+    if not config.MAMAD_ON:
+        return []
+    names = sorted((f.stem for f in config.MAMAD_DIR.glob("*.json") if f.stem.isdigit()), key=int)
+    return [get_day(f"mamad-{n}") for n in names]
 
 
 @lru_cache(maxsize=1)
@@ -130,6 +149,12 @@ def get_day(board_id: str) -> "Day":
         if not _DATE.fullmatch(date) or date > config.today() or not path.exists():
             raise BoardNotFound(board_id)
         return _load(path, path.stat().st_mtime, True)
+    n = mamad_number(board_id)
+    if n is not None:
+        path = config.MAMAD_DIR / f"{n}.json"
+        if not path.exists():
+            raise BoardNotFound(board_id)
+        return _load(path, path.stat().st_mtime, False)
     if board_id not in playable_dates():
         raise BoardNotFound(board_id)
     return load_day(board_id)
@@ -179,7 +204,8 @@ class Day:
 
     @property
     def date(self) -> str:
-        """The board's id: its date, or "mini-<date>" for a ריבועוני."""
+        """The board's id: its date, "mini-<date>" for a ריבועוני, or "mamad-<n>"
+        (which the shelter boards' files hold as their date)."""
         return MINI + self.board.date if self.mini else self.board.date
 
     @property
@@ -247,7 +273,7 @@ class Day:
         b = self.board
         return {
             "date": self.date,
-            "number": 0 if self.mini else day_number(b.date, epoch),
+            "number": 0 if self.mini else mamad_number(b.date) or day_number(b.date, epoch),
             "shapeName": self.shape_title,
             "theme": b.theme["title"] if b.theme else None,
             "skin": self.skin,

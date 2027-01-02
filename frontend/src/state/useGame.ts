@@ -5,6 +5,7 @@ import { answerLookup, type Hit, type Lookup } from "../lib/answers";
 import { norm, withFinal } from "../lib/hebrew";
 import { useFlash } from "../hooks/useFlash";
 import { findPath, makeLayout, pathCells, type Layout } from "../lib/layout";
+import { loadBoard } from "../lib/mamad";
 import { groupOfLength, hintById, letterFraction, openHints, type HintId } from "../lib/scoring";
 import { addMiss } from "./misses";
 import { playerId, progressStore } from "./progressStore";
@@ -103,7 +104,7 @@ export function useGame(date: string | null): { game: Game | null; error: string
     if (!date) return;
     let stale = false;
     setError(null);
-    api.board(date).then(b => {
+    loadBoard(date).then(b => {
       if (stale) return;
       setBoard(b);
       const stored = progressStore.load(date);

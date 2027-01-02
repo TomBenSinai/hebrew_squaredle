@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { CalendarIcon, Chip, GridIcon, LockIcon, MoonIcon, PersonIcon, Pill, ShapeIcon, ShareIcon, SunIcon, TrophyIcon } from "../components";
 import type { DaySummary, Skin, User } from "../api/types";
 import { shortDate, weekday } from "../lib/dates";
+import { IsraelFlag } from "../components/IsraelFlag";
+import { isMamad } from "../lib/mamad";
 import { boardDate } from "../lib/mini";
 import { useTheme } from "../lib/theme";
 import { Hanukkiah } from "./Hanukkiah";
@@ -43,8 +45,11 @@ export function Masthead({ day, isToday, skin, onHelp, account, mini }: Props) {
       </MastheadFrame>
     );
   }
+  const mamad = isMamad(day.date);
   return (
-    <MastheadFrame live title={<>ריבועון{lamp}</>} when={<>
+    <MastheadFrame live title={<>ריבועון{lamp}{mamad && <IsraelFlag />}</>} when={mamad ? <>
+      <b>לממ״ד</b>{` · לוח ${day.number} · 5×5`}
+    </> : <>
       {isToday ? <b>היום</b> : <><b>ארכיון</b> · {weekday(day.date)}</>}
       {` ${shortDate(day.date)} · לוח ${day.number}`}
       {day.shapeName && <> · <span className="shape" title="צורת הלוח"><ShapeIcon />{day.shapeName}</span></>}

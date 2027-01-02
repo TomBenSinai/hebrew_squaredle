@@ -2,7 +2,8 @@
 
   GET  /api/health                      board counts and the last day of each game, for a monitor
   GET  /api/days                        playable days (newest last) with totals, and today's
-                                        ריבועוני's id ("mini-<date>"), if there is one
+                                        ריבועוני's id ("mini-<date>"), if there is one, and the
+                                        shelter boards ("mamad-<n>"), if they're on
   GET  /api/boards/{date}               letters, shape, counts, and the words hashed (never in the clear)
   POST /api/boards/{date}/check         {path: [cells]} -> main / bonus / not_a_word ... (for clients
                                         that can't check locally)
@@ -30,7 +31,8 @@
 
 A board's {date} is a date, or "mini-<date>" for ריבועוני, the small board only
 logged-in players get (401 login_required otherwise); only today's is offered,
-but a past one still takes the progress saved late.
+but a past one still takes the progress saved late. "mamad-<n>" is a shelter board:
+open to everyone, on no day, never ranked.
 
 Progress is the logged-in user's when the request carries a session cookie,
 else the anonymous X-Player-Id's.
@@ -47,7 +49,7 @@ from pydantic import BaseModel, Field
 from wordgame import normalize
 
 from . import admin, auth, config, geo, leaderboard, milog
-from .boards import Day, all_dates, load_day, mini_today, playable_dates
+from .boards import Day, all_dates, load_day, mamad_boards, mini_today, playable_dates
 from .deps import current_player, current_user, day, player_key, repo
 
 app = FastAPI(title="Ribuon API")
@@ -125,7 +127,7 @@ def health():
 def days():
     dates = playable_dates()          # one scan of boards/daily for the whole list
     return {"today": config.today(), "days": [load_day(d).summary(dates[0]) for d in dates],
-            "mini": mini_today()}
+            "mini": mini_today(), "mamad": [d.summary() for d in mamad_boards()]}
 
 
 @app.get("/api/boards/{date}")

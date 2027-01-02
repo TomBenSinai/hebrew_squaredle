@@ -12,6 +12,7 @@ import { HelpModal } from "./features/HelpModal";
 import { introName, IntroModal, type Intro } from "./features/IntroModal";
 import { LeaderboardModal } from "./features/LeaderboardModal";
 import { ArchivePill, LeadersPill, Masthead, News, SharePill, TodayPill } from "./features/Masthead";
+import { MamadModal, MamadStrip } from "./features/Mamad";
 import { MiniModal } from "./features/MiniModal";
 import { Readout } from "./features/Readout";
 import { Score } from "./features/Score";
@@ -25,6 +26,7 @@ import { useMedia } from "./hooks/useMedia";
 import { useSpin } from "./hooks/useSpin";
 import { useSwipe } from "./hooks/useSwipe";
 import { withFinal } from "./lib/hebrew";
+import { isMamad, MAMAD_SLOGAN, preloadMamad } from "./lib/mamad";
 import { boardDate, isMini } from "./lib/mini";
 import { HINTS, letterFraction, openHints, rankFor } from "./lib/scoring";
 import { hasSeen, markSeen } from "./lib/seen";
@@ -81,6 +83,9 @@ export default function App() {
     return () => document.removeEventListener("visibilitychange", onShow);
   }, [refreshDays]);
 
+  // the shelter boards come down ahead of time, for where there's no reception
+  useEffect(() => { if (days?.mamad) preloadMamad(days.mamad.map(b => b.date)); }, [days]);
+
   // ריבועוני only for a logged-in player, and only on a day that has one
   const miniId = auth?.info.user ? days?.mini ?? null : null;
   const { game: loaded, error } = useGame(mode === "mini" && miniId ? miniId : date);
@@ -118,6 +123,10 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
   const { board, layout, found } = game;
   // ריבועוני: today's only, so no archive and no way back to today
   const mini = isMini(board.date);
+  const mamad = isMamad(board.date);
+  const shelter = days.mamad ?? [];
+  const [mamadOpen, setMamadOpen] = useState(false);
+  const pickMamad = (id: string) => { setMamadOpen(false); setMode("daily"); setDate(id); };
   const [wordsOpen, setWordsOpen] = useState(false);
   // one sort for both word lists: the side panel and the modal are both mounted
   const { az, toggleSort } = useWordSort();
@@ -188,7 +197,7 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
   const [shareOpen, setShareOpen] = useState(false);
   const shareProgress = () => setShareOpen(true);
   // built only while the sheet is open: Play renders on every move of a swipe
-  const gameName = mini ? "ריבועוני" : "ריבועון";
+  const gameName = mini ? "ריבועוני" : mamad ? "ריבועון לממ״ד" : "ריבועון";
   const shareData = useMemo(() => {
     if (!shareOpen) return null;
     const day = boardDate(board.date);
@@ -197,9 +206,9 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
       hanukkah: hanukkahDay ? { day: hanukkahDay, solved: solvedNights.length } : null };
     return {
       text: shareText(result),
-      card: { ...result, when: `${weekday(day)} ${shortDate(day)}`.trim(), host: window.location.host },
+      card: { ...result, when: mamad ? MAMAD_SLOGAN : `${weekday(day)} ${shortDate(day)}`.trim(), host: window.location.host },
     };
-  }, [shareOpen, mainFound, bonusFound, board, layout, found, gameName, mini, hanukkahDay, solvedNights]);
+  }, [shareOpen, mainFound, bonusFound, board, layout, found, gameName, mini, mamad, hanukkahDay, solvedNights]);
   const hintsOpen = useMemo(() => openHints(fraction), [fraction]);
   const crowd = useDayStats(board.date);
   useSkin(board.skin);
@@ -277,6 +286,7 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
         <Masthead day={board} isToday={isToday} skin={board.skin}
           onHelp={() => setHelpOpen(true)}
           account={loginOn ? { user, onOpen: openAccount } : undefined} mini={miniSwitch} />
+        {shelter.length > 0 && <MamadStrip count={shelter.length} onOpen={() => setMamadOpen(true)} />}
         {loginOn && showNews && (
           <News to="acct" onOpen={openAccount} onDismiss={seeNews}>
             התחברו כדי שההתקדמות שלכם תישמר, ותוכלו להמשיך אותה מכל המכשירים שלכם.
@@ -322,6 +332,8 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
       <ArchiveModal open={archiveOpen} onClose={() => setArchiveOpen(false)} days={days.days}
         today={days.today} current={board.date}
         progress={archiveOpen ? progressStore.all() : {}} onPick={pickDay} />
+      <MamadModal open={mamadOpen} onClose={() => setMamadOpen(false)} boards={shelter} current={board.date}
+        progress={mamadOpen ? progressStore.all() : {}} onPick={pickMamad} />
       <DefinitionModal word={defWord} onClose={() => setDefWord(null)} onShow={showOnBoard}
         onReport={w => setReporting({ kind: "odd", date: board.date, word: w })} />
       <ReportModal target={reporting} onClose={() => setReporting(null)}
@@ -333,6 +345,7 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
         onLogin={() => { setMiniCardOpen(false); setMode("mini"); openAccount(); }} />
       <FinishModal open={finishOpen} onClose={() => setFinishOpen(false)} board={board} bonus={bonusFound}
         onShare={shareProgress} hanukkah={hanukkahDay ? solvedNights : undefined}
+        onMamad={mamad && shelter.length > 0 ? () => { setFinishOpen(false); setMamadOpen(true); } : undefined}
         isToday={isToday} user={user} onAccount={() => { setFinishOpen(false); openAccount(); }}
         onLeaders={loginOn ? () => { setFinishOpen(false); openLeaders(); } : undefined} mini={mini} />
       <ShareModal open={shareOpen} onClose={() => setShareOpen(false)} data={shareData} />
@@ -342,7 +355,7 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
       <AccountModal open={accountOpen} onClose={() => setAccountOpen(false)} auth={auth.info} notice={notice}
         savedDays={accountOpen ? savedDays() : 0}
         onUser={updateUser} />
-      <IntroModal intro={helpOpen || accountOpen || leadersOpen || finishOpen || miniCardOpen || thanksShown ? null : intros[0] ?? null} onClose={closeIntro} />
+      <IntroModal intro={mamadOpen || helpOpen || accountOpen || leadersOpen || finishOpen || miniCardOpen || thanksShown ? null : intros[0] ?? null} onClose={closeIntro} />
     </div>
   );
 }
