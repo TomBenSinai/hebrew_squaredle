@@ -26,6 +26,29 @@
 .adm .pill { color: inherit; text-decoration: none; background: none; }
 .adm .pill:disabled { opacity: .4; cursor: default; border-color: var(--line); }
 .admnav { display: flex; gap: 8px; }
+/* the parts of the panel; they stay in reach while it scrolls */
+.admtabs {
+  position: sticky; top: -18px; z-index: 2; display: flex; gap: 20px; overflow-x: auto; scrollbar-width: none;
+  margin: 12px calc(-1 * clamp(16px, 4vw, 48px)) 0; padding-inline: clamp(16px, 4vw, 48px);
+  background: var(--ground); border-bottom: 1px solid var(--line);
+}
+.admtabs::-webkit-scrollbar { display: none; }
+.admtabs button {
+  flex: none; padding: 13px 0 10px; border: 0; border-bottom: 4px solid transparent; background: none;
+  font: 700 1.1rem/1.2 var(--display); color: var(--muted); cursor: pointer; white-space: nowrap;
+}
+.admtabs button:hover { color: var(--ink); }
+.admtabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.admtabs button:focus-visible { outline-offset: -3px; }
+.admtabs b { margin-inline-start: 5px; color: #A56A00; font-size: .85em; }
+/* a phone: all of them in one row */
+@media (max-width: 480px) {
+  .admtabs { justify-content: space-between; gap: 8px; }
+  .admtabs button { font-size: 1rem; }
+  .admtabs b { margin-inline-start: 3px; }
+}
+.admpicks { display: flex; flex-wrap: wrap; gap: 4px 34px; margin-block: 8px 14px; }
+.admwait { display: grid; place-items: center; padding: 60px 0; }
 .admchoice { display: inline-flex; justify-self: start; gap: 14px; }
 .admchoice button {
   padding: 8px 0 5px; border: 0; border-bottom: 3px solid transparent; background: none;
@@ -61,7 +84,7 @@
 .admlegend .admnote { margin: 0; }
 .admread { margin-inline-start: auto; }
 
-.admstats { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 22px 24px; }
+.admstats { margin: 0; display: grid; align-content: start; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 22px 24px; }
 .admstat dt { font-size: .95rem; line-height: 1.3; }
 .admstat dd { margin: 0; display: grid; }
 .admstat b { font: 700 2.3rem/1.15 var(--display); letter-spacing: -.02em; }
@@ -69,7 +92,7 @@
 @media (min-width: 860px) {
   .admnow { grid-template-columns: auto minmax(0, 1fr); }
   .admcrowd { --s: 1.35; }
-  .admnow .admstats { grid-column: 1 / -1; grid-template-columns: repeat(5, 1fr); }
+  .admnow:not(.rooms) .admstats { grid-column: 1 / -1; grid-template-columns: repeat(5, 1fr); }
 }
 
 /* --- ruled sections --- */
@@ -84,7 +107,6 @@
 .admside .admnote { margin: 0; }
 .admfoot { max-width: 44rem; padding-top: 14px; border-top: 1px solid var(--line); }
 .admerr { margin: 12px 0 0; color: var(--bad); font-weight: 600; }
-.admboard { scroll-margin-top: 12px; }
 
 /* --- columns: the trend, and how far players get --- */
 .admchart { position: relative; margin-top: 8px; padding-top: 20px; }

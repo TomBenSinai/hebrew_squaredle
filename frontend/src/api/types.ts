@@ -290,6 +290,26 @@ export interface AdminStats {
   places: { place: string; n: number }[];
 }
 
+/** the shared boards, each counted on the day it was opened */
+export interface AdminRooms {
+  today: string;
+  since: string;
+  /** in a room at this moment */
+  now: { rooms: number; players: number };
+  /** rooms by how many found a word in them: 1, 2... and the last is that many or more */
+  sizes: number[];
+  /** oldest first, a row for every day */
+  series: {
+    date: string; opened: number;
+    /** someone found a word; `together`: two or more did */
+    played: number; together: number;
+    players: number; users: number; guests: number;
+    /** rounds with a word found, and those with every main word found */
+    boards: number; done: number;
+    words: number;
+  }[];
+}
+
 export interface AdminDay {
   id: string;
   date: string;

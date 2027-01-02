@@ -8,6 +8,7 @@ verified email is config.ADMIN_EMAIL. Anyone else gets a plain 404.
                                         in the game and an award on the leaderboard
   POST /api/admin/words {words, choice} the admin's answer on words players tried or reported. It's only
                                         written down: `python -m app.accepted` lists the ones to add
+  GET /api/admin/rooms?days=30          the shared boards: how many are open and played, day by day
   GET /api/admin/day/{date}             one board: every word and how many found it, the usual
                                         first word, how far players get, who finished first
 
@@ -17,6 +18,9 @@ who played a board on its own day; `progress` adds archive play and the words.
 A guest is a browser, not a person: one player on two devices is two guests, and
 someone who played as a guest and then logged in to an account they already had
 is there as both. A word given as a gift (דמי חנוכה) isn't counted as found.
+
+Shared boards (rooms.py) are apart from all of that: a room counts on the day it was
+opened, and once it's deleted only its numbers are left (`room_log`).
 
 The reads have their own connection, so they never hold the lock the game saves under.
 """
@@ -37,7 +41,8 @@ from wordgame import normalize
 
 from . import config
 from .boards import MINI, BoardNotFound, Day, get_day, is_mini, mini_dates, playable_dates, with_final
-from .deps import accounts, current_user, is_admin, player_key, repo
+from .deps import accounts, current_user, is_admin, player_key, repo, rooms
+from .room_repo import ONLINE, TALLY
 
 
 def require_admin(response: Response, user: dict | None = Depends(current_user)) -> dict:
@@ -60,7 +65,7 @@ MIN_TRIED_SHARE = .25
 
 
 def _read(sql: str, args=()) -> list[sqlite3.Row]:
-    repo(), accounts()                          # they make the tables
+    repo(), accounts(), rooms()                 # they make the tables
     with closing(sqlite3.connect(config.DB_PATH, timeout=10)) as db:
         db.row_factory = sqlite3.Row
         return db.execute(sql, args).fetchall()
@@ -315,6 +320,41 @@ def stats(days: int = Query(30, ge=7, le=90), mini: bool = False, _: dict = Depe
         # without today's board, like `words`
         **_judged(finds, [d.date for d in boards if d.board.date < today], reports),
         "places": _places(ids),
+    }
+
+
+# players in a room: each size up to this one on its own, then all the bigger ones together
+BIG_ROOM = 8
+
+
+@router.get("/rooms")
+def shared_boards(days: int = Query(30, ge=7, le=90), _: dict = Depends(require_admin)):
+    """`players` are those who found a word, counted once in each room they played in."""
+    today = config.today()
+    every = _read(f"{TALLY} GROUP BY r.code UNION ALL SELECT * FROM room_log")
+    since = min((r["opened"] for r in every), default=today)
+    first = max(since, _plus(today, 1 - days))
+    by_day: dict[str, list[sqlite3.Row]] = defaultdict(list)
+    for r in every:
+        by_day[r["opened"]].append(r)
+    dates = [first]
+    while dates[-1] < today:
+        dates.append(_plus(dates[-1], 1))
+    total = lambda rows, key: sum(r[key] for r in rows)
+    sizes = [0] * BIG_ROOM
+    for date in dates:
+        for r in by_day[date]:
+            if r["players"]:
+                sizes[min(r["players"], BIG_ROOM) - 1] += 1
+    now = _read("SELECT count(DISTINCT code) AS rooms, count(*) AS players FROM room_players WHERE here AND seen > ?",
+                (rooms().now() - ONLINE,))[0]
+    return {
+        "today": today, "since": since, "now": dict(now), "sizes": sizes,
+        "series": [{"date": date, "opened": len(rows), "played": sum(r["players"] > 0 for r in rows),
+                    "together": sum(r["players"] > 1 for r in rows), "players": total(rows, "players"),
+                    "users": total(rows, "players") - total(rows, "guests"),
+                    **{k: total(rows, k) for k in ("guests", "boards", "done", "words")}}
+                   for date in dates for rows in [by_day[date]]],
     }
 
 

@@ -144,8 +144,9 @@ def room(code: str = Code, rev: int | None = Query(default=None), player: str = 
 def found(body: FoundIn, code: str = Code, player: str = Depends(current_player)):
     """Only real words of the room's board are kept."""
     board, round_ = _ask(rooms().board, code, player)
-    good = get_day(board).classify(body.words) if round_ == body.round else []
-    return _ask(rooms().add_found, code, player, round_, good)
+    d = get_day(board)
+    good = d.classify(body.words) if round_ == body.round else []
+    return _ask(rooms().add_found, code, player, round_, good, len(d.board.main))
 
 
 @router.post("/{code}/next")

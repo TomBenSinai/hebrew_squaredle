@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import tempfile
 import time
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
@@ -235,6 +236,55 @@ class TestRooms(Base):
         room = self.open()
         self.send(room, ANON_A, self.words(room, 2))
         self.assertEqual(self.client().get("/api/progress", headers={"X-Player-Id": ANON_A}).json(), {})
+
+    # --- the admin's counts ---
+
+    def counts(self, **q):
+        with mock.patch.object(config, "ADMIN_EMAIL", "a@example.com"):
+            self.assertEqual(self.client().get("/api/admin/rooms").status_code, 404)
+            r = self.account.get("/api/admin/rooms", params=q)
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
+
+    def test_the_admin_sees_how_many_play(self):
+        self.assertEqual([r["opened"] for r in self.counts()["series"]], [0])
+        self.open()                                          # no one plays in this one
+        room = self.open()
+        self.join(room["code"])
+        self.join(room["code"], ANON_C, "נועם")              # came, found nothing
+        mains = list(get_day(room["board"]).board.main)
+        self.send(room, ANON_A, mains[:-1])
+        self.assertEqual(self.counts()["series"][0]["done"], 0)
+        self.send(room, ANON_B, mains[-2:])
+        self.send(room, ANON_B, list(get_day(room["board"]).board.bonus)[:1])     # solved once, not again
+        room = self.call(ANON_A, "POST", f"/{room['code']}/next", {"round": 1})
+        self.send(room, ANON_A, self.words(room, 1))
+        self.call(ANON_A, "POST", f"/{room['code']}/next", {"round": 2})          # a board no one played
+        got = self.counts()
+        want = {"date": config.today(), "opened": 2, "played": 1, "together": 1, "players": 2, "users": 1,
+                "guests": 1, "boards": 2, "done": 1, "words": len(mains) + 2}
+        self.assertEqual(got["series"], [want])
+        self.assertEqual(got["sizes"], [0, 1, 0, 0, 0, 0, 0, 0])
+        self.assertEqual(got["now"], {"rooms": 2, "players": 4})
+
+        later = room_repo.RoomRepo.now() + room_repo.ROOM_TTL + 60
+        with mock.patch.object(room_repo.RoomRepo, "now", staticmethod(lambda: later)):
+            deps.rooms().purge()                             # the rooms go, the numbers stay
+            got = self.counts()
+        self.assertEqual((got["series"], got["now"]), ([want], {"rooms": 0, "players": 0}))
+
+    def test_rooms_from_before_the_counts(self):
+        """A database without them gets what can still be told."""
+        self.ready(1)
+        room = self.open()
+        self.send(room, ANON_A, self.words(room, 500))
+        with deps.rooms()._tx() as db:
+            db.execute("ALTER TABLE rooms DROP COLUMN opened")
+            db.execute("ALTER TABLE rooms DROP COLUMN done")
+        room_repo.RoomRepo(config.DB_PATH)
+        with deps.rooms()._tx() as db:
+            row = tuple(db.execute("SELECT opened, done FROM rooms").fetchone())
+        self.assertEqual(row, (datetime.now(config.ISRAEL).date().isoformat(), 1))
 
     # --- boards made live ---
 
