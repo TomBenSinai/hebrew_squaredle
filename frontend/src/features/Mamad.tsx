@@ -6,14 +6,24 @@ import { MAMAD_SLOGAN } from "../lib/mamad";
 import { letterFraction } from "../lib/scoring";
 import "./Mamad.css";
 
-/** The line under the header, while the shelter boards are on: the flag, the message, and the way in. */
-export function MamadStrip({ onOpen }: { onOpen: () => void }) {
-  return (
-    <button type="button" className="mamadstrip" onClick={onOpen}>
+/**
+ * The line under the header, while the shelter boards are on: the flag, the message,
+ * and the way in. `onDaily`: on a shelter board, also the way back to the day's board.
+ */
+export function MamadStrip({ onOpen, onDaily }: { onOpen: () => void; onDaily?: () => void }) {
+  const open = (
+    <button type="button" className={"mamadstrip" + (onDaily ? " in" : "")} onClick={onOpen}>
       <IsraelFlag />
       <b>{MAMAD_SLOGAN}</b>
       <span className="mamadgo">לוחות ממ״ד</span>
     </button>
+  );
+  if (!onDaily) return open;
+  return (
+    <div className="mamadbar">
+      {open}
+      <button type="button" className="mamadback" onClick={onDaily}>ללוח היומי</button>
+    </div>
   );
 }
 
@@ -36,13 +46,15 @@ export function MamadWelcome({ open, onClose, onBoards }: { open: boolean; onClo
 }
 
 /** The shelter boards, with how far this player got on each. */
-export function MamadModal({ open, onClose, boards, current, progress, onPick }: {
+export function MamadModal({ open, onClose, boards, current, progress, onPick, onDaily }: {
   open: boolean;
   onClose: () => void;
   boards: DaySummary[];
   current: string;
   progress: Record<string, DayProgress>;
   onPick: (id: string) => void;
+  /** on a shelter board: back to the day's board */
+  onDaily?: () => void;
 }) {
   return (
     <Modal open={open} onClose={onClose} sheetClassName="mamadcard"
@@ -66,6 +78,7 @@ export function MamadModal({ open, onClose, boards, current, progress, onPick }:
             );
           })}
         </div>
+        {onDaily && <Button className="mamaddaily" onClick={onDaily}>חזרה ללוח היומי</Button>}
         <p className="mamadfine">הלוחות נטענים מראש, אז אפשר להמשיך לשחק גם בלי קליטה, כל עוד הדף פתוח.</p>
         <p className="mamadfine">נשארים במרחב המוגן עד להודעה של פיקוד העורף שאפשר לצאת.</p>
       </SheetBody>

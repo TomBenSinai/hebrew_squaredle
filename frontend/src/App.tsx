@@ -184,7 +184,10 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
 
   const swiping = withFinal(path.map(i => layout.letters[i]).join(""));
   const isToday = mini || board.date === days.today;
-  const showToday = !mini && !isToday && days.days.some(d => d.date === days.today);
+  // a shelter board: the way back is in the strip above, where they were picked
+  const daily = days.days.at(-1)?.date;
+  const backToDaily = mamad && daily ? () => { setMamadOpen(false); setDate(daily); } : undefined;
+  const showToday = !mini && !mamad && !isToday && days.days.some(d => d.date === days.today);
   // one note at a time: the leaderboard's first, the login's after it
   const showLeadersNews = loginOn && !leadersSeen && isToday && !mini;
   const showNews = !newsSeen && user === null && isToday && !mini && !showLeadersNews;
@@ -292,7 +295,7 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
         <Masthead day={board} isToday={isToday} skin={board.skin}
           onHelp={() => setHelpOpen(true)}
           account={loginOn ? { user, onOpen: openAccount } : undefined} mini={miniSwitch} />
-        {shelter.length > 0 && <MamadStrip onOpen={() => setMamadOpen(true)} />}
+        {shelter.length > 0 && <MamadStrip onOpen={() => setMamadOpen(true)} onDaily={backToDaily} />}
         {loginOn && showNews && (
           <News to="acct" onOpen={openAccount} onDismiss={seeNews}>
             התחברו כדי שההתקדמות שלכם תישמר, ותוכלו להמשיך אותה מכל המכשירים שלכם.
@@ -341,7 +344,7 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
       <MamadWelcome open={welcomeOpen} onClose={() => setWelcomeOpen(false)}
         onBoards={() => { setWelcomeOpen(false); setMamadOpen(true); }} />
       <MamadModal open={mamadOpen} onClose={() => setMamadOpen(false)} boards={shelter} current={board.date}
-        progress={mamadOpen ? progressStore.all() : {}} onPick={pickMamad} />
+        progress={mamadOpen ? progressStore.all() : {}} onPick={pickMamad} onDaily={backToDaily} />
       <DefinitionModal word={defWord} onClose={() => setDefWord(null)} onShow={showOnBoard}
         onReport={w => setReporting({ kind: "odd", date: board.date, word: w })} />
       <ReportModal target={reporting} onClose={() => setReporting(null)}

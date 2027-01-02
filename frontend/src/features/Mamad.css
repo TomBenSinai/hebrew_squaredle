@@ -14,6 +14,22 @@
 .mamadgo { margin-inline-start: auto; font-weight: 600; font-size: .92rem; text-decoration: underline; text-underline-offset: 3px; }
 @media (hover: hover) { .mamadstrip:hover { background: #002F9C; } }
 
+/* on a shelter board: the strip's other half leads back to the day's board */
+.mamadbar { display: flex; gap: 8px; }
+.mamadbar .mamadstrip { flex: 1; min-width: 0; width: auto; }
+.mamadbar b { white-space: nowrap; }
+.mamadbar .mamadgo { white-space: nowrap; }
+.mamadback {
+  flex: none; min-height: 40px; padding: 6px 12px;
+  border: 2px solid #0038B8; border-radius: 10px;
+  background: #FFFFFF; color: #0038B8;
+  font-weight: 700; font-size: .96rem; white-space: nowrap; cursor: pointer;
+}
+@media (hover: hover) { .mamadback:hover { background: #E6EDFB; } }
+.mamaddaily { width: 100%; margin-bottom: 12px; padding-block: 11px; }
+/* a narrow phone: the flag is beside the name already */
+@media (max-width: 420px) { .mamadstrip.in .ilflag { display: none; } }
+
 /* beside the name, on a shelter board */
 .masthead .ilflag { display: inline-block; height: .8em; margin-inline-start: .35em; vertical-align: -.04em; }
 
