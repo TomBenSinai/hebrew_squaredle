@@ -8,7 +8,7 @@ import "./Avatar.css";
  * sits on a colour picked from the name, so each player keeps their own.
  */
 export function Avatar({ name, picture, size = "sm", hue }:
-  { name: string; picture?: string | null; size?: "xs" | "sm" | "lg";
+  { name: string; picture?: string | null; size?: "xs" | "sm" | "lg" | "fill";
     /** instead of the name's own colour: on a shared board each player has a different one */
     hue?: number }) {
   const [broken, setBroken] = useState<string | null>(null);

@@ -6,6 +6,7 @@ import { IsraelFlag } from "../components/IsraelFlag";
 import { isMamad } from "../lib/mamad";
 import { boardDate } from "../lib/mini";
 import { useTheme } from "../lib/theme";
+import { Avatar } from "./Avatar";
 import { Hanukkiah } from "./Hanukkiah";
 import { MenuPill } from "./SideMenu";
 import "./Masthead.css";
@@ -140,13 +141,13 @@ export function SharePill({ round, onClick }: { round?: boolean; onClick: () => 
   );
 }
 
-/** Logged out, a person to log in; logged in, their initial on a lit tile. */
+/** Logged out, a person to log in; logged in, their Google photo, or their initial on a lit tile. */
 function AccountPill({ user, onClick }: { user: User | null; onClick: () => void }) {
   const label = user ? "החשבון" : "התחברות";
-  const initial = user && [...(user.name || user.email || "").trim()][0]?.toUpperCase();
+  const name = user?.name || user?.email || "", initial = [...name.trim()][0]?.toUpperCase();
   return (
     <Pill className={"round acct" + (user ? " in" : "")} aria-label={label} title={label} onClick={onClick}>
-      {user ? initial || <PersonIcon /> : <PersonIcon />}
+      {user?.picture ? <Avatar name={name} picture={user.picture} size="fill" /> : initial || <PersonIcon />}
     </Pill>
   );
 }
