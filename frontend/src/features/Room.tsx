@@ -5,13 +5,23 @@ import { Button, Modal, SheetBody, ShareIcon } from "../components";
 import { codeDigits, CODE_LEN, inviteText, MAX_NAME, roomHue } from "../lib/together";
 import { keepRoomName, lastRoomName, type RoomControl } from "../state/useRoom";
 import { Avatar } from "./Avatar";
+import "./LeaderboardModal.css";
 import "./Mamad.css";
 import "./Room.css";
 
-/** Everyone in the room, whoever found most first. */
-const ranked = (room: Room) => room.players
-  .filter(p => p.here || p.main + p.bonus > 0)
-  .sort((a, b) => b.main - a.main || b.bonus - a.bonus || a.id - b.id);
+type Scope = "board" | "all";
+
+/** The game's table, whoever found most first: on this board, or on all the room's
+    boards. The same words and bonus share a place; nothing found yet, no place. */
+function ranked(room: Room, scope: Scope) {
+  const rows = room.players
+    .map(p => ({ p, ...(scope === "all" ? p.ever : { main: p.main, bonus: p.bonus }) }))
+    .filter(r => r.p.here || r.main + r.bonus > 0)
+    .sort((a, b) => b.main - a.main || b.bonus - a.bonus || a.p.id - b.p.id);
+  return rows.map(r => ({
+    ...r, rank: r.main + r.bonus > 0 ? 1 + rows.findIndex(o => o.main === r.main && o.bonus === r.bonus) : null,
+  }));
+}
 
 const FACES = 4;
 
@@ -242,43 +252,76 @@ function Inside({ room, control, open, onClose, total, solved, onWord, onLogin }
   );
 }
 
-/** Who found what on this board: everyone's share of it, and each one's words under their name. */
-export function RoomPlayers({ room, total, onWord }: {
+/** The game's table, in a card of its own: what the trophy opens while in a room. */
+export function RoomTable({ room, total, open, onClose, onWord }: {
+  room: Room | null; total: number; open: boolean; onClose: () => void; onWord: (word: string) => void;
+}) {
+  return (
+    <Modal open={open && !!room} onClose={onClose} sheetClassName="mamadcard roomcard" title="טבלת המשחק">
+      <SheetBody>
+        {room && <div className="roominside"><RoomPlayers key={room.code} room={room} total={total} start="all" onWord={onWord} /></div>}
+      </SheetBody>
+    </Modal>
+  );
+}
+
+/**
+ * The table of this game: everyone by what they found, their share of it all, and each
+ * one's words under their name. From the second board on, also over all of them together.
+ */
+export function RoomPlayers({ room, total, start = "board", onWord }: {
   room: Room;
   /** the board's main words */
   total: number;
+  /** what it opens on, once there's more than one board */
+  start?: Scope;
   /** tap a word for its definition; without it the words are plain text */
   onWord?: (word: string) => void;
 }) {
   const [opened, setOpened] = useState<number | null>(null);
-  const players = ranked(room);
-  const main = room.found.filter(f => f.cat === "main").length, bonus = room.found.length - main;
+  const [picked, setPicked] = useState<Scope>(start);
+  const scope = room.round > 1 ? picked : "board";
+  const rows = ranked(room, scope);
+  const sum = (kind: "main" | "bonus") => room.players.reduce((n, p) => n + p.ever[kind], 0);
+  const main = scope === "all" ? sum("main") : room.found.filter(f => f.cat === "main").length;
+  const bonus = scope === "all" ? sum("bonus") : room.found.length - main;
+  const tab = (to: Scope, text: string) => (
+    <button type="button" role="tab" aria-selected={scope === to} className={"leadtab" + (scope === to ? " on" : "")}
+      onClick={() => setPicked(to)}>{text}</button>
+  );
   return (
     <section className="roomstats" aria-label="מי מצא מה">
+      {room.round > 1 && (
+        <div className="leadtabs roomtabs" role="tablist" aria-label="טבלה">
+          {tab("board", "הלוח הזה")}{tab("all", "כל הלוחות")}
+        </div>
+      )}
       <p className="roomsum">
-        <b>מי מצא מה</b>
-        <span>{main} מתוך {total} מילים{bonus > 0 && <span className="roombonus">{bonus === 1 ? "בונוס אחד" : `${bonus} בונוס`}</span>}</span>
+        <b>{scope === "all" ? "מי מצא כמה" : "מי מצא מה"}</b>
+        <span>{scope === "all" ? `${main} מילים ב־${room.round} לוחות` : `${main} מתוך ${total} מילים`}{bonus > 0 && <span className="roombonus">{bonus === 1 ? "בונוס אחד" : `${bonus} בונוס`}</span>}</span>
       </p>
       <div className="roomshare" aria-hidden="true">
-        {players.filter(p => p.main > 0).map(p => (
-          <span key={p.id} style={{ "--hue": roomHue(p.id), flexGrow: p.main } as CSSProperties} />
+        {rows.filter(r => r.main > 0).map(r => (
+          <span key={r.p.id} style={{ "--hue": roomHue(r.p.id), flexGrow: r.main } as CSSProperties} />
         ))}
-        {total > main && <i style={{ flexGrow: total - main }} />}
+        {(scope === "all" ? main === 0 : total > main) && <i style={{ flexGrow: Math.max(total - main, 1) }} />}
       </div>
       <ul className="roomlist">
-        {players.map(p => {
+        {rows.map(({ p, main, bonus, rank }) => {
           const away = !p.here || (p.id !== room.me && !room.online.includes(p.id));
-          const open = opened === p.id, any = p.main + p.bonus > 0;
+          // (the words are this board's: the others' aren't kept here)
+          const any = scope === "board" && main + bonus > 0, open = any && opened === p.id;
           return (
             <li key={p.id} className={away ? "away" : undefined}>
               <button type="button" className="roomrow" aria-expanded={any ? open : undefined} disabled={!any}
                 onClick={() => setOpened(open ? null : p.id)}>
+                <span className={"roomrank" + (rank === 1 ? " first" : "")} aria-label={rank ? `מקום ${rank}` : undefined}>{rank}</span>
                 <Avatar name={p.name} hue={roomHue(p.id)} />
                 <span className="roomwho"><bdi>{p.name}</bdi>{p.id === room.me && <small>אתם</small>}{away && <small>לא כאן כרגע</small>}</span>
-                <span className="roomcount"><b>{p.main}</b>{p.bonus > 0 && <span className="roombonus" dir="ltr">+{p.bonus}</span>}</span>
-                <Chevron />
+                <span className="roomcount"><b>{main}</b>{bonus > 0 && <span className="roombonus" dir="ltr">+{bonus}</span>}</span>
+                {scope === "board" && <Chevron />}
               </button>
-              {open && any && <PlayerWords room={room} player={p} onWord={onWord} />}
+              {open && <PlayerWords room={room} player={p} onWord={onWord} />}
             </li>
           );
         })}
@@ -299,12 +342,7 @@ function PlayerWords({ room, player, onWord }: { room: Room; player: RoomPlayer;
           </li>
         ))}
       </ul>
-      {(words.length > 1 || room.round > 1) && (
-        <p>
-          {words.length > 1 && <span>הכי ארוכה: <b>{longest}</b></span>}
-          {room.round > 1 && <span>בכל הלוחות ביחד: <b>{player.ever}</b></span>}
-        </p>
-      )}
+      {words.length > 1 && <p>הכי ארוכה: <b>{longest}</b></p>}
     </div>
   );
 }

@@ -119,11 +119,11 @@ export function TodayPill({ onClick }: { onClick: () => void }) {
 }
 
 /** The leaderboard, in the row under the board; `fresh`: not opened yet, so a dot. */
-export function LeadersPill({ fresh, onClick }: { fresh?: boolean; onClick: () => void }) {
+export function LeadersPill({ fresh, label = "טבלת המובילים", onClick }: { fresh?: boolean; label?: string; onClick: () => void }) {
   return (
-    <Pill className={"round leaders" + (fresh ? " new" : "")} aria-label="טבלת המובילים" onClick={onClick}>
+    <Pill className={"round leaders" + (fresh ? " new" : "")} aria-label={label} onClick={onClick}>
       <TrophyIcon />
-      <span className="tip" aria-hidden="true">טבלת המובילים</span>
+      <span className="tip" aria-hidden="true">{label}</span>
     </Pill>
   );
 }

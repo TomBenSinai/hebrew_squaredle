@@ -31,7 +31,7 @@ import { boardDate, isMini } from "./lib/mini";
 import { HINTS, letterFraction, openHints, rankFor } from "./lib/scoring";
 import { hasSeen, markSeen } from "./lib/seen";
 import { shareText } from "./lib/share";
-import { RoomModal, RoomPlayers, RoomStrip } from "./features/Room";
+import { RoomModal, RoomPlayers, RoomStrip, RoomTable } from "./features/Room";
 import { backFromLogin, forgetLogin, invited, leaveForLogin } from "./lib/together";
 import { useTheirFinds } from "./hooks/useTheirFinds";
 import { useRoom, type RoomControl } from "./state/useRoom";
@@ -140,6 +140,7 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode, roo
   useEffect(() => { if (loggedIn) forgetLogin(); }, [loggedIn]);
   const [invite, setInvite] = useState(invited ?? back?.code ?? null);
   const [roomOpen, setRoomOpen] = useState(!!days.rooms && (invite !== null ? control.room?.code !== invite : back !== null));
+  const [tableOpen, setTableOpen] = useState(false);
   const openRoom = days.rooms ? () => { setMamadOpen(false); setWelcomeOpen(false); setRoomOpen(true); } : undefined;
   // ריבועוני: today's only, so no archive and no way back to today
   const mini = isMini(board.date);
@@ -268,7 +269,7 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode, roo
   const reloadShown = useRef(false);
   useEffect(() => { playMounted = true; }, []);
   // another board came (someone in the room moved on): the last one's card and words go
-  useEffect(() => { setFinishOpen(false); setWordsOpen(false); }, [board.date]);
+  useEffect(() => { setFinishOpen(false); setWordsOpen(false); setTableOpen(false); }, [board.date]);
   useEffect(() => {
     const was = solved.current;
     solved.current = { date: board.date, n: mainFound };
@@ -320,7 +321,7 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode, roo
   const gift = useMemo((): GiftOffer | undefined => (board.gift
     ? { word: found.find(f => f.gift)?.w ?? null, claim: slot => claimGift(slot).then(() => setWordsOpen(false)) }
     : undefined), [board.gift, found, claimGift]);
-  const thanksShown = thanks.length > 0 && !accountOpen && !finishOpen && !miniCardOpen && !welcomeOpen && !roomOpen;
+  const thanksShown = thanks.length > 0 && !accountOpen && !finishOpen && !miniCardOpen && !welcomeOpen && !roomOpen && !tableOpen;
   const foundBy = (w: string) => {
     const f = room && found.find(x => x.w === w);
     return f ? finder?.(f.by)?.name ?? (f.by === room.me ? "אתם" : null) : null;
@@ -373,7 +374,9 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode, roo
             {found.length > 0 && <SharePill round={showToday && narrow} onClick={shareProgress} />}
             {showToday && <TodayPill onClick={() => setDate(days.today)} />}
             {!mini && !room && <ArchivePill round={showToday && narrow} onClick={() => setArchiveOpen(true)} />}
-            {loginOn && <LeadersPill fresh={!leadersSeen} onClick={openLeaders} />}
+            {/* in a room, the table is the room's own */}
+            {room ? <LeadersPill label="טבלת המשחק" onClick={() => setTableOpen(true)} />
+              : loginOn && <LeadersPill fresh={!leadersSeen} onClick={openLeaders} />}
           </span>
         </div>
       </section>
@@ -395,6 +398,7 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode, roo
         loggedIn={loggedIn} onLogin={loginOn ? loginForRoom : undefined} back={back !== null}
         total={board.mainTotal} onWord={setDefWord} solved={mainFound >= board.mainTotal} onCreated={() => setInvite(null)}
         name={user ? user.nickname || user.name : ""} />
+      <RoomTable room={room} total={board.mainTotal} open={tableOpen} onClose={() => setTableOpen(false)} onWord={setDefWord} />
       <DefinitionModal word={defWord} onClose={() => setDefWord(null)} onShow={showOnBoard}
         foundBy={foundBy} onReport={w => setReporting({ kind: "odd", date: board.date, word: w })} />
       <ReportModal target={reporting} onClose={() => setReporting(null)}
@@ -404,7 +408,7 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode, roo
       <MiniModal open={miniCardShown} onClose={() => setMiniCardOpen(false)} loggedIn={user !== null}
         onPlay={() => { setMiniCardOpen(false); setMode("mini"); }}
         onLogin={() => { setMiniCardOpen(false); setMode("mini"); openAccount(); }} />
-      <FinishModal open={finishOpen && !welcomeOpen && !roomOpen} onClose={() => setFinishOpen(false)} board={board} bonus={bonusFound}
+      <FinishModal open={finishOpen && !welcomeOpen && !roomOpen && !tableOpen} onClose={() => setFinishOpen(false)} board={board} bonus={bonusFound}
         onShare={shareProgress} hanukkah={hanukkahDay ? solvedNights : undefined}
         onMamad={mamad && shelter.length > 0 ? () => { setFinishOpen(false); setMamadOpen(true); } : undefined}
         room={room ? { players: <RoomPlayers room={room} total={board.mainTotal} />, onNext: () => { control.next().catch(() => setRoomOpen(true)); } } : undefined}
@@ -417,7 +421,7 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode, roo
       <AccountModal open={accountOpen} onClose={closeAccount} auth={auth.info} notice={notice}
         savedDays={accountOpen ? savedDays() : 0}
         onUser={updateUser} />
-      <IntroModal intro={welcomeOpen || mamadOpen || roomOpen || helpOpen || accountOpen || leadersOpen || finishOpen || miniCardOpen || thanksShown ? null : intros[0] ?? null} onClose={closeIntro} />
+      <IntroModal intro={welcomeOpen || mamadOpen || roomOpen || tableOpen || helpOpen || accountOpen || leadersOpen || finishOpen || miniCardOpen || thanksShown ? null : intros[0] ?? null} onClose={closeIntro} />
     </div>
   );
 }

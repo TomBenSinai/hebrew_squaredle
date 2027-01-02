@@ -98,12 +98,14 @@ keeps their place and words, and can go on from any device.
 - The strip under the header shows the code, the last word someone else found, and who is
   here. The word list has a small picture of the finder beside each word that isn't yours,
   and a word's definition card says who found it.
-- The room's card (tap the strip) has מי מצא מה: each player's share of the board, their
-  count, and, under their name, every word they found, their longest one, and their count
-  over all the room's boards.
+- Each game has its own table, מי מצא מה: the players by how many words they found (then
+  by bonus words), each one's share, and, under their name, every word they found and
+  their longest. From the second board on it also ranks them over all the room's boards.
+  It's in the room's card (tap the strip), and behind the trophy, which in a room opens it
+  instead of the daily leaderboard.
 - With no reception the game goes on: words found wait on the device and are sent when
   it's back.
-- Solving the board shows the same list. לוח חדש לכולם moves the whole room to
+- Solving the board shows the same table. לוח חדש לכולם moves the whole room to
   a new board, made live for them; before the board is solved it asks first.
 - A reload comes back to the room. Leaving keeps the words found; the code lets you back in.
 - Up to 30 players. It's outside the leaderboard, the streaks and the player's own

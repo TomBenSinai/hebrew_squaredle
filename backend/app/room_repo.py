@@ -300,8 +300,8 @@ class RoomRepo:
                            (code, room["round"])).fetchall()
         count = lambda pid, cat: sum(1 for f in found if f["pid"] == pid and f["cat"] == cat)
         # on all the room's boards together, this one included
-        ever = {r["pid"]: r["n"] for r in db.execute(
-            "SELECT pid, count(*) AS n FROM room_found WHERE code = ? GROUP BY pid", (code,))}
+        ever = {r["pid"]: {"main": r["main"], "bonus": r["n"] - r["main"]} for r in db.execute(
+            "SELECT pid, count(*) AS n, sum(cat = 'main') AS main FROM room_found WHERE code = ? GROUP BY pid", (code,))}
         players = db.execute("SELECT pid, name, here, player_id FROM room_players WHERE code = ? ORDER BY pid",
                              (code,)).fetchall()
         return {
@@ -309,7 +309,7 @@ class RoomRepo:
             "me": next((p["pid"] for p in players if p["player_id"] == player), None),
             "players": [{"id": p["pid"], "name": p["name"], "here": bool(p["here"]),
                          "main": count(p["pid"], "main"), "bonus": count(p["pid"], "bonus"),
-                         "ever": ever.get(p["pid"], 0)} for p in players],
+                         "ever": ever.get(p["pid"], {"main": 0, "bonus": 0})} for p in players],
             "online": self._online(db, code),
             "found": [{"w": f["word"], "cat": f["cat"], "by": f["pid"]} for f in found],
         }

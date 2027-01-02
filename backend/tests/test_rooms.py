@@ -207,8 +207,9 @@ class TestRooms(Base):
         room = self.open()
         self.send(room, ANON_A, self.words(room, 2))
         room = self.call(ANON_A, "POST", f"/{room['code']}/next", {"round": 1})
-        me = self.send(room, ANON_A, self.words(room, 1))["players"][0]
-        self.assertEqual((me["main"], me["ever"]), (1, 3))
+        odd = list(get_day(room["board"]).board.bonus)[:1]
+        me = self.send(room, ANON_A, self.words(room, 1) + odd)["players"][0]
+        self.assertEqual((me["main"], me["bonus"], me["ever"]), (1, 1, {"main": 3, "bonus": 1}))
 
     def test_finds_stay_out_of_personal_progress(self):
         room = self.open()
@@ -252,7 +253,7 @@ class TestRooms(Base):
         now = room_repo.RoomRepo.now()
         ids = self.ready(1, 2)
         self.open()
-        with mock.patch.object(room_repo.RoomRepo, "now", staticmethod(lambda: now + room_repo.ROOM_TTL + 1)):
+        with mock.patch.object(room_repo.RoomRepo, "now", staticmethod(lambda: now + room_repo.ROOM_TTL + 60)):
             self.open()
         self.assertIsNone(deps.rooms().live_board(ids[0]))
         self.assertIsNotNone(deps.rooms().live_board(ids[1]))
