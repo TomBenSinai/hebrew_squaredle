@@ -14,8 +14,8 @@ interface Props {
   starts?: number;
   /** main words left that pass through here (bottom corner); hidden when undefined or 0 */
   uses?: number;
-  /** in a word someone else in the room just found: which letter of it (Board.css lights them in turn) */
-  their?: number;
+  /** in a word someone else in the room just found: which find, and which letter of it (Board.css lights them in turn) */
+  their?: { n: number; at: number };
   ref?: Ref<HTMLDivElement>;
 }
 
@@ -25,14 +25,16 @@ export function Tile({ letter, row, col, state = "idle", dead, starts, uses, the
     state === "on" && "on",
     (state === "show" || state === "show-bonus") && "show",
     state === "show-bonus" && "bonus",
-    their !== undefined && state !== "on" && "their",
+    their && "their",
     dead && "dead"].filter(Boolean).join(" ");
   return (
-    <div ref={ref} className={cls} style={{ gridRow: row + 1, gridColumn: col + 1, "--w": row + col, ...(their !== undefined ? { "--k": their } : {}) } as CSSProperties} aria-label={"האות " + letter}>
+    <div ref={ref} className={cls} style={{ gridRow: row + 1, gridColumn: col + 1, "--w": row + col } as CSSProperties} aria-label={"האות " + letter}>
       {letter}
       {/* keyed by the count, so it pops again each time it drops */}
       {!!starts && <span key={`s${starts}`} className="hint starts" aria-hidden="true">{starts}</span>}
       {!!uses && <span key={`u${uses}`} className="hint uses" aria-hidden="true">{uses}</span>}
+      {/* a layer of its own, keyed by the find: a letter that's in the next word too lights again */}
+      {their && <span key={`t${their.n}`} className="theirlit" aria-hidden="true" style={{ "--k": their.at } as CSSProperties}>{letter}</span>}
     </div>
   );
 }

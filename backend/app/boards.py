@@ -97,8 +97,11 @@ def mamad_boards() -> list["Day"]:
 
 
 def room_boards() -> list[str]:
-    """The stored boards a room can get, by id: when none made live is ready."""
-    return _pack_ids("together")
+    """The stored boards a room can get, by id: when none made live is ready. Those before
+    the theme's `first` are retired, and given out only if there are no others."""
+    ids = _pack_ids("together")
+    first = json.loads((config.THEMES_DIR / "together.json").read_text(encoding="utf-8")).get("first", 1)
+    return [i for i in ids if in_pack(i)[1] >= first] or ids
 
 
 @lru_cache(maxsize=1)

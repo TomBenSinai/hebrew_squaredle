@@ -17,5 +17,11 @@
   "hanukkiah": {"title": "חנוכייה", "mask": ["X.X.X.X", "XXXXXXX", ".XXXXX.", "..XXX..", "...X...", ".XXXXX."]},
   "shield":  {"title": "מגן", "mask": ["XXXXX", "XXXXX", "XXXXX", ".XXX.", "..X.."]},
   "plane":   {"title": "מטוס", "mask": ["...X...", "..XXX..", "XXXXXXX", "..XXX..", "...X...", "..XXX.."]},
-  "house":   {"title": "בית", "mask": ["..X..", ".XXX.", "XXXXX", "XXXXX", "XX.XX"]}
+  "house":   {"title": "בית", "mask": ["..X..", ".XXX.", "XXXXX", "XXXXX", "XX.XX"]},
+  "small-star":    {"title": "מגן דוד", "mask": ["..X..", "XXXXX", ".XXX.", "XXXXX", "..X.."]},
+  "small-diamond": {"title": "יהלום", "mask": ["..X..", ".XXX.", "XXXXX", ".XXX.", "..X.."]},
+  "small-shield":  {"title": "מגן", "mask": ["XXXX", "XXXX", "XXXX", ".XX."]},
+  "small-heart":   {"title": "לב", "mask": ["XX.XX", "XXXXX", ".XXX.", "..X.."]},
+  "small-plane":   {"title": "מטוס", "mask": ["..X..", "XXXXX", ".XXX.", "..X..", ".XXX."]},
+  "small-house":   {"title": "בית", "mask": [".XX.", "XXXX", "XXXX", "X..X"]}
 }

@@ -144,6 +144,15 @@ no required words, `avoid` and the 1.7 bonus cap as above, and never with loosen
 ready in the database, so a room gets its board at once, and makes more when 16 are left.
 A board goes to one room only, and is deleted with it.
 
+They're small, 12-17 letters and 20-32 main words, for about ten minutes with a few players.
+A change to the theme reaches only boards made after it, so clear the ready ones too (not
+those already in a room) and restart, which makes new ones:
+
+```bash
+docker compose exec backend python -c "from app.deps import rooms
+with rooms()._tx() as db: db.execute('DELETE FROM live_boards WHERE code IS NULL')"
+```
+
 The stored ones are for when none is ready: a burst of rooms, a room that skips more than
 40 boards in an hour, or a failed run (it's in the API's log). Nobody has played them, so
 they live in the private `ribuon-boards`, in `together/`, made with its salt (the theme's
@@ -156,7 +165,9 @@ python generate_days.py --pack together        # only the missing ones; commit t
 ```
 
 Of these a room gets one that neither it nor anyone in it has played. Add boards at the end of
-the theme's `boards`; don't remake or delete one, since open rooms hold finds on it.
+the theme's `boards`; don't remake or delete one, since open rooms hold finds on it. To
+replace them all, raise the theme's `first` past the last one and run the command: the old
+ones stay for the rooms on them, and are no longer given out (1-30, which were bigger).
 `RIBUON_ROOMS=0` in the server's `.env` (then `up -d`) takes shared boards off the site;
 `RIBUON_LIVE_BOARDS=0` keeps them, on the stored boards only. Rooms nobody came to for a
 week are deleted every hour, switched off or not.
