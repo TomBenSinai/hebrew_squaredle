@@ -51,7 +51,7 @@ function ReportForm({ target, onClose, loggedIn }: { target: ReportTarget; onClo
       {loggedIn && (
         <label className="reportthank">
           <input type="checkbox" checked={thank} onChange={e => setThank(e.target.checked)} />
-          <span>לשמור עם הדיווח את השם והמייל שלי, כדי שתוכלו להגיד לי תודה. הצעה שתעזור לנו מזכה בפרס <WordsEmblem className="reportaward" /> בטבלת המובילים.</span>
+          <span>לשמור עם הדיווח את השם והמייל שלי, כדי שתוכלו להגיד לי תודה. הצעה שתעזור לנו מזכה בפרס <WordsEmblem className="reportaward" /> בטבלת המובילים, עם המילה שהצעתם.</span>
         </label>
       )}
       {loggedIn === false && (

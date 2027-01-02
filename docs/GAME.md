@@ -83,6 +83,11 @@ Everyone else still sees the place they would have, as a dashed "כאן היית
 into the list where they'd rank, and a button to log in or add their name. Clearing
 the name takes the player off the list.
 
+An award beside a name opens its card. שמונה נרות is for a whole Hanukkah solved; מילה
+טובה is for a reported word the admin said thanks for, and its card lists those words:
+the ones they suggested and the ones they commented on. A word that's on today's board
+joins the list only tomorrow, so the card never gives an answer away.
+
 ## A shared board
 
 Everyone in the shelter on one board, each on their own phone. Someone opens a room

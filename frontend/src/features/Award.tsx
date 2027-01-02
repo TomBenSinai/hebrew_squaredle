@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
+import type { Helped } from "../api/types";
 import { Button, Modal } from "../components";
 import { Hanukkiah } from "./Hanukkiah";
 import "./Award.css";
@@ -30,19 +31,22 @@ const AWARDS: Record<AwardName, { title: string; emblem: ReactNode; how: string;
   words: {
     title: "מילה טובה",
     emblem: <WordsEmblem />,
-    how: "פרס על הצעה שעזרה לנו לשפר את המילים במשחק.",
+    how: "פרס על הצעה שעזרה לשפר את המשחק.",
     about: <p>גם לכם חסרה מילה, או שמצאתם אחת מוזרה? דווחו לנו עליה, ואולי הפרס הבא שלכם.</p>,
   },
 };
 
+/** What they said of the words, as the card puts it. */
+const HELPED: ["missing" | "odd", string][] = [["missing", "הצעות להוספה"], ["odd", "הערות על מילים"]];
+
 const isAward = (b: string): b is AwardName => b in AWARDS;
 
 /** A player's awards after their name; each opens its card. */
-export function AwardBadges({ badges, name, onOpen }:
-  { badges?: string[]; name: string; onOpen: (a: ShownAward) => void }) {
+export function AwardBadges({ badges, helped, name, onOpen }:
+  { badges?: string[]; helped?: Helped; name: string; onOpen: (a: ShownAward) => void }) {
   return <>{badges?.filter(isAward).map(b => (
     <button key={b} type="button" className="awardbadge" aria-label={`הפרס ${AWARDS[b].title} של ${name}`}
-      title={AWARDS[b].title} onClick={() => onOpen({ award: b, name })}>{AWARDS[b].emblem}</button>
+      title={AWARDS[b].title} onClick={() => onOpen({ award: b, name, helped: b === "words" ? helped : undefined })}>{AWARDS[b].emblem}</button>
   ))}</>;
 }
 
@@ -50,6 +54,8 @@ export interface ShownAward {
   award: AwardName;
   /** whose it is */
   name?: string;
+  /** the words it was given for */
+  helped?: Helped;
   /** just given to this player, for these words */
   thanks?: string[];
 }
@@ -76,6 +82,13 @@ export function AwardModal({ shown, onClose }: { shown: ShownAward | null; onClo
           </> : <>
             {s.name && <p className="awardwho">הפרס של <bdi>{s.name}</bdi></p>}
             <p className="awardhow">{a.how}</p>
+            {s.helped && (
+              <dl className="awardwords">
+                {HELPED.map(([kind, said]) => s.helped![kind] && (
+                  <div key={kind}><dt>{said}</dt><dd>{s.helped![kind]!.map(w => <b key={w}>{w}</b>)}</dd></div>
+                ))}
+              </dl>
+            )}
             {a.about}
           </>}
           <Button variant="primary" onClick={onClose}>{s.thanks ? "איזה כיף" : "סגירה"}</Button>

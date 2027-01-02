@@ -184,7 +184,11 @@ export interface Ranked {
   me: boolean;
   /** achievements shown beside the name, by name (features/Award.tsx) */
   badges?: string[];
+  /** the words they were thanked for: ones they said were missing, or odd */
+  helped?: Helped;
 }
+
+export type Helped = Partial<Record<"missing" | "odd", string[]>>;
 
 /** The asking player, listed or not, placed among the listed. */
 export interface MyPlace {

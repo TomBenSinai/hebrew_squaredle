@@ -48,10 +48,13 @@ def _maybe_player(user: dict | None = Depends(current_user),
 
 def _listed() -> dict[str, dict]:
     """player key -> {name, picture, badges}, for everyone on the leaderboard.
-    `badges` are the achievements shown beside the name (achievements.py)."""
+    `badges` are the achievements shown beside the name (achievements.py), `helped`
+    (only for who has any) the words behind the "words" one."""
     listed = {f"user:{uid}": who for uid, who in accounts().listed().items()}
     held = achievements.badges(list(listed))
-    return {p: {**who, "badges": held.get(p, [])} for p, who in listed.items()}
+    words = achievements.helped()
+    return {p: {**who, "badges": held.get(p, []), **({"helped": words[p]} if p in words else {})}
+            for p, who in listed.items()}
 
 
 def _ranked(rows: list[dict], key, listed: dict[str, dict], me: str | None) -> dict:

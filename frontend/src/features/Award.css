@@ -8,10 +8,14 @@
 .awardbadge:hover svg { transform: scale(1.12); }
 
 .modal .sheet.awardcard { height: auto; max-height: min(88%, 640px); max-width: 400px; }
-.awardbody { display: grid; gap: 10px; padding: 0 22px 22px; overflow-y: auto; text-align: center; }
+.awardbody { display: grid; grid-auto-rows: max-content; gap: 10px; padding: 0 22px 22px; overflow-y: auto; text-align: center; }
 .awardbody p { margin: 0; font-size: 1.05rem; line-height: 1.5; }
 .awardbody .awardhow { font-weight: 700; }
 .awardbody .awardwho { color: var(--muted); font-size: .95rem; }
+/* the words it was given for */
+.awardwords { display: grid; gap: 8px; margin: 0; }
+.awardwords dt { color: var(--muted); font-size: .95rem; }
+.awardwords dd { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; margin: 0; font-size: 1.15rem; line-height: 1.6; }
 .awardbody .btn { margin-top: 6px; padding-block: 11px; }
 
 /* The medal rolls in from the right along the floor. It turns once for the way it

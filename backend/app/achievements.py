@@ -1,7 +1,8 @@
 """Achievements shown beside a name on the leaderboard (frontend/src/features/Award.tsx
 draws and explains them).
 
-"words", מילה טובה: the admin thanked them for a word they reported (admin.py).
+"words", מילה טובה: the admin thanked them for a word they reported (admin.py); its
+card says which words (`helped`).
 
 "hanukkah", שמונה נרות: every Hanukkah board solved (all its main words). A board counts whenever it was solved, on
 its day or from the archive later, so a missed day can still be made up.
@@ -12,7 +13,8 @@ The Hanukkah boards are the days whose theme wears the "hanukkah" skin
 
 from __future__ import annotations
 
-from .boards import all_dates, load_day
+from . import config
+from .boards import MINI, BoardNotFound, all_dates, get_day, load_day, with_final
 from .deps import repo
 
 HANUKKAH = "hanukkah"
@@ -55,4 +57,21 @@ def badges(players: list[str]) -> dict[str, list[str]]:
     for p in players:
         if p in thanked:
             out.setdefault(p, []).append(WORDS)
+    return out
+
+
+def helped() -> dict[str, dict[str, list[str]]]:
+    """player -> the words they were thanked for, by what they said of them: {"missing":
+    [...], "odd": [...]}. A word on today's board waits for tomorrow: everyone sees this."""
+    today = set()
+    for board_id in (config.today(), MINI + config.today()):
+        try:
+            today |= get_day(board_id).index.keys()
+        except BoardNotFound:
+            pass
+    out: dict[str, dict[str, list[str]]] = {}
+    for p, words in repo().thanked().items():
+        for word, kind in words:
+            if word not in today:
+                out.setdefault(p, {}).setdefault(kind, []).append(with_final(word))
     return out
