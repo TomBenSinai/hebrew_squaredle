@@ -46,13 +46,16 @@ export function Masthead({ day, isToday, skin, onHelp, account, mini }: Props) {
     );
   }
   const mamad = isMamad(day.date);
+  const shape = day.shapeName
+    && <> · <span className="shape" title="צורת הלוח"><ShapeIcon />{day.shapeName}</span></>;
   return (
     <MastheadFrame live title={<>ריבועון{lamp}{mamad && <IsraelFlag />}</>} when={mamad ? <>
-      <b>לממ״ד</b>{` · לוח ${day.number} · 5×5`}
+      <b>לממ״ד</b>{` · לוח ${day.number}`}
+      {shape}
     </> : <>
       {isToday ? <b>היום</b> : <><b>ארכיון</b> · {weekday(day.date)}</>}
       {` ${shortDate(day.date)} · לוח ${day.number}`}
-      {day.shapeName && <> · <span className="shape" title="צורת הלוח"><ShapeIcon />{day.shapeName}</span></>}
+      {shape}
       {day.theme && <Chip>★ {day.theme}</Chip>}
     </>} fold={count(!!mini)}>
       {mini && <GameSwitch to="ריבועוני" n={3} locked={mini.locked} onClick={mini.onSwitch} />}

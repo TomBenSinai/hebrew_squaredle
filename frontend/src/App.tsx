@@ -12,7 +12,7 @@ import { HelpModal } from "./features/HelpModal";
 import { introName, IntroModal, type Intro } from "./features/IntroModal";
 import { LeaderboardModal } from "./features/LeaderboardModal";
 import { ArchivePill, LeadersPill, Masthead, News, SharePill, TodayPill } from "./features/Masthead";
-import { MamadModal, MamadStrip } from "./features/Mamad";
+import { MamadModal, MamadStrip, MamadWelcome } from "./features/Mamad";
 import { MiniModal } from "./features/MiniModal";
 import { Readout } from "./features/Readout";
 import { Score } from "./features/Score";
@@ -148,8 +148,14 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
   // Logged out, its switch opens the same card instead of the board.
   const [miniCardOpen, setMiniCardOpen] = useState(() =>
     loginOn && !!days.mini && !mini && auth.notice === null && !hasSeen("mini-news"));
+  // the shelter boards' word to everyone comes before any other card, once; only
+  // a login that just came back goes first (then it waits for the next load)
+  const [welcomeOpen, setWelcomeOpen] = useState(() =>
+    shelter.length > 0 && auth.notice === null && !hasSeen("mamad-welcome"));
+  useEffect(() => { if (welcomeOpen) markSeen("mamad-welcome"); }, [welcomeOpen]);
+  const miniCardShown = miniCardOpen && !welcomeOpen && !mamadOpen;
   // seen once it shows, closed or not: a reload doesn't bring it back
-  useEffect(() => { if (miniCardOpen) markSeen("mini-news"); }, [miniCardOpen]);
+  useEffect(() => { if (miniCardShown) markSeen("mini-news"); }, [miniCardShown]);
   const miniSwitch = loginOn && days.mini ? {
     on: mini,
     locked: user === null,
@@ -270,7 +276,7 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
   const gift = useMemo((): GiftOffer | undefined => (board.gift
     ? { word: found.find(f => f.gift)?.w ?? null, claim: slot => claimGift(slot).then(() => setWordsOpen(false)) }
     : undefined), [board.gift, found, claimGift]);
-  const thanksShown = thanks.length > 0 && !accountOpen && !finishOpen && !miniCardOpen;
+  const thanksShown = thanks.length > 0 && !accountOpen && !finishOpen && !miniCardOpen && !welcomeOpen;
   const dreidel = board.skin?.name === "hanukkah";
 
   const pickDay = (d: string) => { setArchiveOpen(false); if (d !== board.date) setDate(d); };
@@ -286,7 +292,7 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
         <Masthead day={board} isToday={isToday} skin={board.skin}
           onHelp={() => setHelpOpen(true)}
           account={loginOn ? { user, onOpen: openAccount } : undefined} mini={miniSwitch} />
-        {shelter.length > 0 && <MamadStrip count={shelter.length} onOpen={() => setMamadOpen(true)} />}
+        {shelter.length > 0 && <MamadStrip onOpen={() => setMamadOpen(true)} />}
         {loginOn && showNews && (
           <News to="acct" onOpen={openAccount} onDismiss={seeNews}>
             התחברו כדי שההתקדמות שלכם תישמר, ותוכלו להמשיך אותה מכל המכשירים שלכם.
@@ -332,6 +338,8 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
       <ArchiveModal open={archiveOpen} onClose={() => setArchiveOpen(false)} days={days.days}
         today={days.today} current={board.date}
         progress={archiveOpen ? progressStore.all() : {}} onPick={pickDay} />
+      <MamadWelcome open={welcomeOpen} onClose={() => setWelcomeOpen(false)}
+        onBoards={() => { setWelcomeOpen(false); setMamadOpen(true); }} />
       <MamadModal open={mamadOpen} onClose={() => setMamadOpen(false)} boards={shelter} current={board.date}
         progress={mamadOpen ? progressStore.all() : {}} onPick={pickMamad} />
       <DefinitionModal word={defWord} onClose={() => setDefWord(null)} onShow={showOnBoard}
@@ -340,10 +348,10 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
         loggedIn={loginOn ? user !== null : undefined} />
       <AwardModal shown={thanksShown ? { award: "words", thanks } : null} onClose={closeThanks} />
       <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
-      <MiniModal open={miniCardOpen} onClose={() => setMiniCardOpen(false)} loggedIn={user !== null}
+      <MiniModal open={miniCardShown} onClose={() => setMiniCardOpen(false)} loggedIn={user !== null}
         onPlay={() => { setMiniCardOpen(false); setMode("mini"); }}
         onLogin={() => { setMiniCardOpen(false); setMode("mini"); openAccount(); }} />
-      <FinishModal open={finishOpen} onClose={() => setFinishOpen(false)} board={board} bonus={bonusFound}
+      <FinishModal open={finishOpen && !welcomeOpen} onClose={() => setFinishOpen(false)} board={board} bonus={bonusFound}
         onShare={shareProgress} hanukkah={hanukkahDay ? solvedNights : undefined}
         onMamad={mamad && shelter.length > 0 ? () => { setFinishOpen(false); setMamadOpen(true); } : undefined}
         isToday={isToday} user={user} onAccount={() => { setFinishOpen(false); openAccount(); }}
@@ -355,7 +363,7 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode }:
       <AccountModal open={accountOpen} onClose={() => setAccountOpen(false)} auth={auth.info} notice={notice}
         savedDays={accountOpen ? savedDays() : 0}
         onUser={updateUser} />
-      <IntroModal intro={mamadOpen || helpOpen || accountOpen || leadersOpen || finishOpen || miniCardOpen || thanksShown ? null : intros[0] ?? null} onClose={closeIntro} />
+      <IntroModal intro={welcomeOpen || mamadOpen || helpOpen || accountOpen || leadersOpen || finishOpen || miniCardOpen || thanksShown ? null : intros[0] ?? null} onClose={closeIntro} />
     </div>
   );
 }

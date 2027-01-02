@@ -122,9 +122,10 @@ Then: `python generate_days.py --date 2026-09-19 --theme yomkippur`.
 
 ## The shelter boards (`themes/mamad.json`)
 
-Seven 5x5 boards that belong to no day: open to everyone, never ranked. The theme's
-`boards` holds one list of required words per board, and `avoid` the word starts that
-get a board made again (casualties). They live in this repo, `boards/mamad/`.
+Seven boards that belong to no day: open to everyone, never ranked. The theme's
+`boards` holds each board's shape, required words and own settings (over the shared
+`settings`), and `avoid` the word starts that get a board made again (casualties). A board
+with more than 1.7 bonus words per main word is made again too. They live in this repo, `boards/mamad/`.
 
 ```bash
 python generate_days.py --pack mamad           # only the missing ones

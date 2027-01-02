@@ -1,15 +1,14 @@
 {
   "title": "יחד ננצח",
   "skin": {"name": "mamad"},
-  "shape": "5x5",
   "boards": [
-    ["ביחד", "ננצח", "אזעקה"],
-    ["טילים", "יירוט", "כיפת", "ברזל"],
-    ["מקלט", "מרחב", "מוגן"],
-    ["פיקוד", "העורף", "התרעה"],
-    ["מטוסים", "טייסת", "שיגור"],
-    ["סירנה", "חוסן", "תקווה"],
-    ["ביחד", "ננצח", "שלום", "הביתה"]
+    {"shape": "star", "required": ["ביחד", "ננצח", "אזעקה"], "settings": {"min_main": 40, "max_main": 75}},
+    {"shape": "4x4", "required": ["טילים", "יירוט", "ברזל"]},
+    {"shape": "shield", "required": ["מקלט", "מרחב", "מוגן"]},
+    {"shape": "5x5", "required": ["פיקוד", "העורף", "התרעה"], "settings": {"min_main": 45, "max_main": 80}},
+    {"shape": "plane", "required": ["מטוסים", "טייסת"]},
+    {"shape": "heart", "required": ["חוסן", "תקווה", "סירנה"]},
+    {"shape": "house", "required": ["ביחד", "ננצח", "שלום", "הביתה"]}
   ],
   "words": ["ביחד", "ננצח", "ניצחון", "אזעקה", "אזעקות", "טילים", "הטילים", "יירוט", "יירוטים", "מיירט",
     "כיפת", "כיפה", "ברזל", "מקלט", "מקלטים", "מרחב", "מרחבים", "מוגן", "מוגנים", "פיקוד",
@@ -24,6 +23,6 @@
     "נחטפ", "נפגע", "פגוע", "פגיע", "חללימ", "אבלימ", "יתומ", "נכימ", "שריפ", "שרופ",
     "הרס", "הרוס", "הריס", "נהרס", "חורב", "גופה", "גופות", "גוויה", "גוויות", "מחבל",
     "טרור", "פיגוע", "אובדנ", "חיסול", "הלוויה", "הלוויות"],
-  "_help": "The shelter pack: generate_days.py --pack mamad makes one board for each list in `boards` (its required words). `avoid`: a board whose main words start with one of these is made again. Not a day's theme.",
-  "settings": {"main_zipf": 4.0, "max_bonus": 380, "min_main": 45, "max_main": 85, "max_longest": 0, "max_long_words": 0, "min_longest": 6, "min_long_words": 3}
+  "_help": "The shelter pack: generate_days.py --pack mamad makes one board for each entry of `boards`, in its shape and with its required words; its settings go over the shared ones. `avoid`: a board whose main words start with one of these is made again. Not a day's theme.",
+  "settings": {"min_main": 25, "max_main": 50, "spread": 8, "min_longest": 5, "max_longest": 0, "min_long_words": 1, "max_long_words": 0}
 }
