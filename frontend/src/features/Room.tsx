@@ -215,11 +215,12 @@ function Inside({ room, control, open, onClose, total, solved, onWord, onLogin }
       setCopied(true);
     } catch { setError("לא הצלחנו להעתיק. הכתיבו את הקוד."); }
   };
-  const next = async () => {
+  const act = async (what: () => Promise<void>) => {
     setBusy(true);
     setError(null);
-    try { await control.next(); onClose(); } catch (e) { setError(reason(e)); } finally { setBusy(false); }
+    try { await what(); onClose(); } catch (e) { setError(reason(e)); } finally { setBusy(false); }
   };
+  const next = () => act(control.next);
 
   return (
     <div className="roominside">
@@ -236,7 +237,7 @@ function Inside({ room, control, open, onClose, total, solved, onWord, onLogin }
           <p>{asking === "next" ? "הלוח יתחלף לכל מי שמשחק איתכם. להמשיך?"
             : "לצאת מהלוח המשותף? אפשר לחזור עם אותו קוד."}</p>
           <div className="roomactions">
-            <Button variant="primary" disabled={busy} onClick={() => (asking === "next" ? next() : (control.leave(), onClose()))}>
+            <Button variant="primary" disabled={busy} onClick={() => (asking === "next" ? next() : act(control.leave))}>
               {asking === "next" ? "כן, לוח חדש" : "יציאה"}
             </Button>
             <Button onClick={() => setAsking(null)}>ביטול</Button>

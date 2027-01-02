@@ -10,19 +10,28 @@ import "./Mamad.css";
  * The line under the header, while the shelter boards are on: the flag, the message,
  * and the way in. `onDaily`: on a shelter board, also the way back to the day's board.
  */
-export function MamadStrip({ onOpen, onDaily }: { onOpen: () => void; onDaily?: () => void }) {
-  const open = (
+export function MamadStrip({ onOpen, onDaily, room }: {
+  /** undefined: no shelter boards now */
+  onOpen?: () => void;
+  onDaily?: () => void;
+  /** to the shared board: back to the one they're in, or to open or join one */
+  room?: { seated: boolean; onClick: () => void };
+}) {
+  const open = onOpen && (
     <button type="button" className={"mamadstrip" + (onDaily ? " in" : "")} onClick={onOpen}>
       <IsraelFlag />
       <b>{MAMAD_SLOGAN}</b>
       <span className="mamadgo">לוחות ממ״ד</span>
     </button>
   );
-  if (!onDaily) return open;
+  // one button beside it: on a shelter board, the way back to the day's
+  const beside = onDaily ? { text: "ללוח היומי", onClick: onDaily }
+    : room && { text: room.seated ? "ללוח המשותף" : "לוח משותף", onClick: room.onClick };
+  if (!beside) return open || null;
   return (
     <div className="mamadbar">
       {open}
-      <button type="button" className="mamadback" onClick={onDaily}>ללוח היומי</button>
+      <button type="button" className="mamadback" onClick={beside.onClick}>{beside.text}</button>
     </div>
   );
 }

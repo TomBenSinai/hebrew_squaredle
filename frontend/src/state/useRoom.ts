@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
 import type { DayProgress, FoundWord, Room, RoomPoll } from "../api/types";
 import { playerId } from "./progressStore";
-import { roomHue } from "../lib/together";
+import { invited, roomHue } from "../lib/together";
 import type { SharedGame } from "./useGame";
 
 /**
@@ -15,11 +15,11 @@ import type { SharedGame } from "./useGame";
 const EVERY = 2500;
 const TOGETHER = 1500;                          // someone else is here now: their finds should show as they happen
 const SLOWEST = 15_000;
-const ROOM_KEY = "ribuon:room";                 // {code, name}: the room to come back to on a reload
+const ROOM_KEY = "ribuon:room";                 // {code, name, away}: the room to come back to on a reload
 const NAME_KEY = "ribuon:room-name";            // the last name used, to offer again
 const WAITING_KEY = "ribuon:room-waiting";      // {code, round, found}
 
-interface Seat { code: string; name: string }
+interface Seat { code: string; name: string; away?: boolean }
 interface Waiting { code: string; round: number; found: FoundWord[] }
 
 const read = <T,>(key: string): T | null => {
@@ -37,6 +37,8 @@ export const keepRoomName = (name: string) => write(NAME_KEY, name);
 
 export interface RoomControl {
   room: Room | null;
+  /** has a place in a room, on its board or away from it */
+  seated: boolean;
   /** back after a reload, before the server first answered */
   resuming: boolean;
   /** the last try didn't reach the server: finds wait here */
@@ -47,7 +49,11 @@ export interface RoomControl {
   shared: SharedGame | null;
   create: (name: string) => Promise<void>;
   join: (code: string, name: string) => Promise<void>;
-  leave: () => void;
+  /** rejects, still in, when the server can't be told: words could be waiting for it */
+  leave: () => Promise<void>;
+  /** to their own board and back, with their place in the room kept */
+  stepOut: () => void;
+  stepIn: () => void;
   /** a new board for everyone in the room */
   next: () => Promise<void>;
 }
@@ -55,7 +61,10 @@ export interface RoomControl {
 const isFull = (r: Room | RoomPoll): r is Room => "code" in r;
 
 export function useRoom(): RoomControl {
-  const [seat, setSeatState] = useState<Seat | null>(() => read<Seat>(ROOM_KEY));
+  const [seat, setSeatState] = useState<Seat | null>(() => {
+    const s = read<Seat>(ROOM_KEY);
+    return s && s.code === invited ? { ...s, away: false } : s;        // its link: straight to its board
+  });
   const [room, setRoom] = useState<Room | null>(null);
   const [waiting, setWaitingState] = useState<Waiting | null>(() => read<Waiting>(WAITING_KEY));
   const [tried, setTried] = useState(false);
@@ -66,6 +75,7 @@ export function useRoom(): RoomControl {
   const roomRef = useRef(room);
   const waitingRef = useRef(waiting);
   const pollNow = useRef(() => {});
+  const leaving = useRef(false);
 
   const setSeat = useCallback((s: Seat | null) => { seatRef.current = s; write(ROOM_KEY, s); setSeatState(s); }, []);
   const setWaiting = useCallback((w: Waiting | null) => {
@@ -135,6 +145,7 @@ export function useRoom(): RoomControl {
         if (why?.status === 404) { setClosed(true); drop(); return; }
         fails++;
         // in the room under another id until a login just now: take the seat again
+        if (why?.status === 403 && leaving.current) return;
         if (why?.status === 403 && seatRef.current) {
           await api.rooms.join(playerId(), code, seatRef.current.name).then(r => { if (live) take(r); }, () => {});
         } else setOffline(true);
@@ -182,14 +193,28 @@ export function useRoom(): RoomControl {
     const r = roomRef.current;
     if (r) take(await api.rooms.next(playerId(), r.code, r.round));
   }, [take]);
-  const leave = useCallback(() => {
+  const leave = useCallback(async () => {
     const s = seatRef.current, w = waitingRef.current;
     if (!s) return;
+    leaving.current = true;
+    try {
+      // the last finds first: once out, they wouldn't be taken
+      if (w && w.code === s.code) await api.rooms.found(playerId(), s.code, w.round, w.found.map(f => f.w));
+      await api.rooms.leave(playerId(), s.code);
+    } catch (e) {
+      // out already, or no such room any more: nothing to wait for
+      if (!(e instanceof ApiError && (e.status === 403 || e.status === 404))) throw e;
+    } finally {
+      leaving.current = false;
+    }
     drop();
-    // the last finds first: once out, they wouldn't be taken
-    const sent = w && w.code === s.code ? api.rooms.found(playerId(), s.code, w.round, w.found.map(f => f.w)) : Promise.resolve();
-    Promise.resolve(sent).catch(() => {}).then(() => api.rooms.leave(playerId(), s.code)).catch(() => {});
   }, [drop]);
+  const step = useCallback((away: boolean) => {
+    if (seatRef.current) setSeat({ ...seatRef.current, away });
+    pollNow.current();
+  }, [setSeat]);
+  const stepOut = useCallback(() => step(true), [step]);
+  const stepIn = useCallback(() => step(false), [step]);
 
   const roomCode = room?.code, round = room?.round, me = room?.me;
   const key = roomCode && round ? `${roomCode}:${round}` : null;
@@ -218,10 +243,11 @@ export function useRoom(): RoomControl {
     return p ? { name: p.name, hue: roomHue(p.id) } : null;
   }, [players, me]);
 
-  const board = room?.board;
+  const board = room?.board, away = !!seat?.away;
   const shared = useMemo((): SharedGame | null =>
-    (key && board ? { key, board, progress, store: { load: () => progressRef.current, save }, finder } : null),
-  [key, board, progress, save, finder]);
+    (key && board && !away ? { key, board, progress, store: { load: () => progressRef.current, save }, finder } : null),
+  [key, board, away, progress, save, finder]);
 
-  return { room, resuming: !!seat && !room && !tried, offline, closed, shared, create, join, leave, next };
+  return { room, seated: !!seat, resuming: !!seat && !away && !room && !tried, offline, closed, shared,
+    create, join, leave, stepOut, stepIn, next };
 }

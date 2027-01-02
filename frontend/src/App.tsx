@@ -11,7 +11,7 @@ import { FinishModal } from "./features/FinishModal";
 import { HelpModal } from "./features/HelpModal";
 import { introName, IntroModal, type Intro } from "./features/IntroModal";
 import { LeaderboardModal } from "./features/LeaderboardModal";
-import { ArchivePill, LeadersPill, Masthead, News, SharePill, TodayPill } from "./features/Masthead";
+import { ArchivePill, DailyPill, LeadersPill, Masthead, News, SharePill, TodayPill } from "./features/Masthead";
 import { MamadModal, MamadStrip, MamadWelcome } from "./features/Mamad";
 import { MiniModal } from "./features/MiniModal";
 import { Readout } from "./features/Readout";
@@ -26,13 +26,13 @@ import { useMedia } from "./hooks/useMedia";
 import { useSpin } from "./hooks/useSpin";
 import { useSwipe } from "./hooks/useSwipe";
 import { withFinal } from "./lib/hebrew";
-import { isMamad, MAMAD_SLOGAN, preloadMamad } from "./lib/mamad";
+import { isMamad, loadBoard, MAMAD_SLOGAN, preloadMamad } from "./lib/mamad";
 import { boardDate, isMini } from "./lib/mini";
 import { HINTS, letterFraction, openHints, rankFor } from "./lib/scoring";
 import { hasSeen, markSeen } from "./lib/seen";
 import { shareText } from "./lib/share";
 import { RoomModal, RoomPlayers, RoomStrip, RoomTable } from "./features/Room";
-import { backFromLogin, forgetLogin, invited, leaveForLogin } from "./lib/together";
+import { backFromLogin, forgetLogin, invited, isTogether, leaveForLogin } from "./lib/together";
 import { useTheirFinds } from "./hooks/useTheirFinds";
 import { useRoom, type RoomControl } from "./state/useRoom";
 import { ReportModal } from "./features/ReportModal";
@@ -95,6 +95,9 @@ export default function App() {
   // in a room, its board is the one on screen until they leave
   const room = useRoom();
   const { shared } = room;
+  // so the way back to the day's board works with no reception too
+  const daily = days?.days.at(-1)?.date, inRoom = shared !== null;
+  useEffect(() => { if (inRoom && daily) loadBoard(daily).catch(() => {}); }, [inRoom, daily]);
   const { game: loaded, error } = useGame(shared ? shared.board : mode === "mini" && miniId ? miniId : date, shared);
   // while the next day's board loads, the last one stays up, so Play isn't
   // remounted on a day change (what's open in it, and the login's notice, stay put)
@@ -128,8 +131,12 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode, roo
   { days: DaysResponse; refreshDays: () => void; game: Game; setDate: (d: string) => void; auth: AuthState;
     updateUser: (patch: Partial<User>) => void; setMode: (m: Mode) => void; room: RoomControl }) {
   const { board, layout, found } = game;
-  // the room, once its board is the one showing
-  const room = control.room && control.room.board === board.date ? control.room : null;
+  // the room, while a board of it is the one showing: until the next board comes (or the
+  // day's, for whoever left), the room as it was on this one
+  const here = control.room?.board === board.date ? control.room : null;
+  const lastRoom = useRef(here);
+  if (here) lastRoom.current = here;
+  const room = here ?? (isTogether(board.date) ? lastRoom.current : null);
   // they left the room card to log in, and are back: it opens again, where they left it
   // (in the room already, the game itself is where they left)
   const [back, setBack] = useState(() => {
@@ -141,7 +148,13 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode, roo
   const [invite, setInvite] = useState(invited ?? back?.code ?? null);
   const [roomOpen, setRoomOpen] = useState(!!days.rooms && (invite !== null ? control.room?.code !== invite : back !== null));
   const [tableOpen, setTableOpen] = useState(false);
-  const openRoom = days.rooms ? () => { setMamadOpen(false); setWelcomeOpen(false); setRoomOpen(true); } : undefined;
+  // in a room already, it's back to its board
+  const openRoom = days.rooms ? () => {
+    setMamadOpen(false);
+    setWelcomeOpen(false);
+    if (control.seated) control.stepIn();
+    else setRoomOpen(true);
+  } : undefined;
   // ריבועוני: today's only, so no archive and no way back to today
   const mini = isMini(board.date);
   const mamad = isMamad(board.date);
@@ -216,11 +229,12 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode, roo
 
   const swiping = withFinal(path.map(i => layout.letters[i]).join(""));
   // the others' finds, as they happen
-  const theirs = useTheirFinds(room ? control.shared : null);
+  const theirs = useTheirFinds(here ? control.shared : null);
   const isToday = mini || board.date === days.today;
   // a shelter board: the way back is in the strip above, where they were picked
   const daily = days.days.at(-1)?.date;
   const backToDaily = mamad && daily ? () => { setMamadOpen(false); setDate(daily); } : undefined;
+  const leaveRoomBoard = room && daily ? () => { setMode("daily"); setDate(daily); control.stepOut(); } : undefined;
   const showToday = !mini && !mamad && !room && !isToday && days.days.some(d => d.date === days.today);
   // one note at a time: the leaderboard's first, the login's after it
   const showLeadersNews = loginOn && !leadersSeen && isToday && !mini;
@@ -342,7 +356,8 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode, roo
           onHelp={() => setHelpOpen(true)}
           account={loginOn ? { user, onOpen: openAccount } : undefined} mini={miniSwitch} round={room?.round} />
         {room ? <RoomStrip room={room} offline={control.offline} solved={mainFound >= board.mainTotal} onOpen={() => setRoomOpen(true)} />
-          : shelter.length > 0 && <MamadStrip onOpen={() => setMamadOpen(true)} onDaily={backToDaily} />}
+          : <MamadStrip onOpen={shelter.length > 0 ? () => setMamadOpen(true) : undefined} onDaily={backToDaily}
+              room={openRoom && { seated: control.seated, onClick: openRoom }} />}
         {loginOn && showNews && (
           <News to="acct" onOpen={openAccount} onDismiss={seeNews}>
             התחברו כדי שההתקדמות שלכם תישמר, ותוכלו להמשיך אותה מכל המכשירים שלכם.
@@ -371,7 +386,8 @@ function Play({ days, refreshDays, game, setDate, auth, updateUser, setMode, roo
           )}
           <SpinButton turns={turns} onClick={spin} dreidel={dreidel} />
           <span className="toolsend">
-            {found.length > 0 && <SharePill round={showToday && narrow} onClick={shareProgress} />}
+            {found.length > 0 && <SharePill round={(showToday || !!room) && narrow} onClick={shareProgress} />}
+            {leaveRoomBoard && <DailyPill onClick={leaveRoomBoard} />}
             {showToday && <TodayPill onClick={() => setDate(days.today)} />}
             {!mini && !room && <ArchivePill round={showToday && narrow} onClick={() => setArchiveOpen(true)} />}
             {/* in a room, the table is the room's own */}

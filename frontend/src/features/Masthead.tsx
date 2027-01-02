@@ -118,6 +118,11 @@ export function TodayPill({ onClick }: { onClick: () => void }) {
   return <Pill strong className="today" onClick={onClick}>חזרה להיום</Pill>;
 }
 
+/** On a shared board, in the same place: to the day's board, with their place in the room kept. */
+export function DailyPill({ onClick }: { onClick: () => void }) {
+  return <Pill strong className="today" onClick={onClick}>ללוח היומי</Pill>;
+}
+
 /** The leaderboard, in the row under the board; `fresh`: not opened yet, so a dot. */
 export function LeadersPill({ fresh, label = "טבלת המובילים", onClick }: { fresh?: boolean; label?: string; onClick: () => void }) {
   return (

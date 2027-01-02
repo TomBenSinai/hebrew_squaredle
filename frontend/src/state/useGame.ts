@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api } from "../api/client";
+import { api, ApiError } from "../api/client";
 import type { CellCounts, DayProgress, FoundWord, PublicBoard, Reveal } from "../api/types";
 import { answerLookup, type Hit, type Lookup } from "../lib/answers";
 import { norm, withFinal } from "../lib/hebrew";
@@ -128,16 +128,19 @@ export function useGame(date: string | null, shared: SharedGame | null = null): 
   const sharedKey = shared?.key ?? null;
   // where the board on screen saves to, and the room's round it is (null: not a room's)
   const storeRef = useRef<Store | null>(null);
+  const shown = useRef(false);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
 
   useEffect(() => {
     if (!date) return;
     let stale = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
+    let told = false;
     setError(null);
     const load = () => loadBoard(date).then(b => {
       if (stale) return;
       setBoard(b);
+      shown.current = true;
       const store = sharedRef.current?.store
         ?? { load: () => progressStore.load(date), save: (p: DayProgress) => progressStore.save(date, p) };
       storeRef.current = store;
@@ -152,11 +155,14 @@ export function useGame(date: string | null, shared: SharedGame | null = null): 
       setFresh(null);
       clearFlash();
       setCounts(null);
-    }).catch(() => {
+    }).catch(e => {
       if (stale) return;
-      // the room moved on while there's no reception: keep the last board up until the new one comes
-      if (sharedKey) retry = setTimeout(load, 3000);
-      else setError("לא הצלחנו לטעון את הלוח");
+      // no reception, and there's a board on screen: it stays up until the new one comes
+      if (sharedKey || (shown.current && !(e instanceof ApiError))) {
+        retry = setTimeout(load, 3000);
+        if (!sharedKey && !told) setToast({ kind: "info", text: "אין קליטה. הלוח ייפתח כשתחזור" });
+        told = true;
+      } else setError("לא הצלחנו לטעון את הלוח");
     });
     load();
     return () => { stale = true; clearTimeout(retry); };

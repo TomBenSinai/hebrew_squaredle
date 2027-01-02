@@ -29,6 +29,8 @@
 .mamaddaily { width: 100%; margin-bottom: 12px; padding-block: 11px; }
 /* a narrow phone: the flag is beside the name already */
 @media (max-width: 420px) { .mamadstrip.in .ilflag { display: none; } }
+/* and on the narrowest, no room for it beside two */
+@media (max-width: 370px) { .mamadbar .ilflag { display: none; } }
 
 /* beside the name, on a shelter board */
 .masthead .ilflag { display: inline-block; height: .8em; margin-inline-start: .35em; vertical-align: -.04em; }
