@@ -38,7 +38,7 @@ from wordgame import normalize
 from . import config, google, mailer
 from .accounts import EMAIL_TOKEN_TTL, SESSION_DAYS, NicknameTaken
 from .boards import BoardNotFound, get_day, with_final
-from .deps import SESSION_COOKIE, accounts, anon_player, current_user, is_admin, player_key, repo, require_user
+from .deps import SESSION_COOKIE, accounts, anon_player, current_user, is_admin, player_key, repo, require_user, rooms
 
 log = logging.getLogger("ribuon.auth")
 router = APIRouter(prefix="/api/auth")
@@ -66,6 +66,12 @@ class RateLimit:
         self._hits: dict[str, deque[float]] = {}
         self._lock = threading.Lock()
         self._next_sweep = 0.0
+
+    def full(self, key: str) -> bool:
+        """Whether the next hit would be refused; asking doesn't count as one."""
+        with self._lock:
+            q = self._hits.get(key, ())
+            return sum(1 for t in q if t > time.monotonic() - self.window) >= self.limit
 
     def hit(self, key: str) -> bool:
         now = time.monotonic()
@@ -230,6 +236,7 @@ def claim(user: dict = Depends(require_user), anon: str = Depends(anon_player),
         return {"found": found, "rot": dst["rot"] if dst else src["rot"]}
 
     moved = repo().move(anon, player_key(user), merge)
+    rooms().move(anon, player_key(user))
     if ribuon_session:
         accounts().end_claim(ribuon_session)
     return {"moved": moved}
@@ -292,6 +299,7 @@ def thanks_seen(body: SeenIn, user: dict = Depends(require_user)):
 @router.delete("/me")
 def delete_account(response: Response, user: dict = Depends(require_user)):
     repo().delete_player(player_key(user))
+    rooms().delete_player(player_key(user))
     accounts().delete_user(user["id"])
     _clear_session(response)
     return {"ok": True}

@@ -1,6 +1,6 @@
 import type {
   AdminDay, AdminStats, AuthInfo, CellCounts, CheckResult, DayProgress, DaysResponse, DayStats, Definition, FoundWord, GiftResult, Leaderboard,
-  PublicBoard, User, WordChoice,
+  PublicBoard, Room, RoomPoll, User, WordChoice,
 } from "./types";
 
 export class ApiError extends Error {
@@ -70,6 +70,22 @@ export const api = {
     thanksSeen: (words: string[]) => post<{ ok: true }>("/auth/thanks/seen", { words }),
     logout: () => post<{ ok: true }>("/auth/logout", {}),
     deleteAccount: () => request<{ ok: true }>("/auth/me", { method: "DELETE", body: "{}" }),
+  },
+
+  /** shared boards; the player id works as it does for progress */
+  rooms: {
+    create: (player: string, name: string) => post<Room>("/rooms", { name }, { "X-Player-Id": player }),
+    join: (player: string, code: string, name: string) =>
+      post<Room>(`/rooms/${code}/join`, { name }, { "X-Player-Id": player }),
+    /** with the `rev` already here, only who's online when nothing is new */
+    get: (player: string, code: string, rev?: number) =>
+      request<Room | RoomPoll>(`/rooms/${code}${rev === undefined ? "" : `?rev=${rev}`}`,
+        { headers: { "X-Player-Id": player }, cache: "no-store" }),
+    found: (player: string, code: string, round: number, words: string[]) =>
+      post<Room>(`/rooms/${code}/found`, { round, words }, { "X-Player-Id": player }),
+    next: (player: string, code: string, round: number) =>
+      post<Room>(`/rooms/${code}/next`, { round }, { "X-Player-Id": player }),
+    leave: (player: string, code: string) => post<{ ok: true }>(`/rooms/${code}/leave`, {}, { "X-Player-Id": player }),
   },
 
   /** the admin's session only; 404 for everyone else */

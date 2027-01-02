@@ -196,7 +196,8 @@ export function setLoggedIn(on: boolean) {
  */
 export function forgetDevice() {
   // the pre-rename id too, or migrateStorage would copy it back on the next load
-  forget(k => k.startsWith(KEY_PREFIX) || k === PLAYER_KEY || k === "rivuon:player" || k === ACCOUNT_KEY);
+  forget(k => k.startsWith(KEY_PREFIX) || k === PLAYER_KEY || k === "rivuon:player" || k === ACCOUNT_KEY
+    || k.startsWith("ribuon:room"));          // and the room it was in (useRoom.ts)
   newEpoch();
 }
 
@@ -216,7 +217,7 @@ export function restartDevice() {
   location.replace("/");
 }
 
-function sessionEnded(e: unknown): boolean {
+export function sessionEnded(e: unknown): boolean {
   return e instanceof ApiError && e.status === 401 && e.detail === "session_ended";
 }
 
@@ -227,7 +228,7 @@ let ending = false;
  * session expired): what this device holds is that account's, so wipe it rather
  * than let it go up as anonymous. Logging out clears the dead cookie.
  */
-function endSession() {
+export function endSession() {
   if (ending) return;
   ending = true;
   api.auth.logout().catch(() => {}).finally(restartDevice);

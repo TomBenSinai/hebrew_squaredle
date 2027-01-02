@@ -17,20 +17,21 @@ interface Props {
   /** how everyone did on the day (null until known) */
   crowd?: DayStats | null;
   isToday?: boolean;
+  /** what the count says; default: words you found */
+  label?: string;
 }
-
 
 // where each hint opens, in its own color
 const HINT_MARKS: Mark[] = HINTS.map(h => ({ at: 100 * h.at, color: h.color, label: h.label }));
 
-export function Score({ found, total, bonus, rank, fraction, onOpen, crowd, isToday }: Props) {
+export function Score({ found, total, bonus, rank, fraction, onOpen, crowd, isToday, label = "מילים שמצאת" }: Props) {
   const marks = crowd?.avgWords != null && crowd.avgFraction != null
     ? [...HINT_MARKS, crowdMark(crowd.avgWords, crowd.avgFraction, found, isToday)] : HINT_MARKS;
   const rankRef = useFitOrHide();
   const counter = (chev: boolean) => <>
     {bonus > 0 && <span className="bonus" dir="ltr" title="מילות בונוס">+{bonus}</span>}
     <span className="num"><span dir="ltr">{found}<small>/{total}</small></span></span>
-    <span className="label">מילים שמצאת{chev && <Chevron />}</span>
+    <span className="label">{label}{chev && <Chevron />}</span>
   </>;
   return (
     <div className="score">

@@ -231,12 +231,17 @@ class TestNumbers(AdminBase):
         self.assertEqual([say(self.boss).json()["thanked"] for _ in range(2)], [1, 0])
         self.today = D1
         self.assertEqual((badges(), thanks(a), thanks(b)), ({"alef": ["words"], "bet": []}, [w], []))
+        helped = lambda: {r["name"]: r.get("helped") for r in self.board(a)["streaks"]["top"]}
+        self.assertEqual(helped(), {"alef": None, "bet": None})     # it's on today's board
+        self.today = D2
+        self.assertEqual(helped(), {"alef": {"odd": [w]}, "bet": None})
+        self.today = D1
         self.assertEqual(a.post("/api/auth/thanks/seen", json={"words": [w]}).status_code, 200)
         self.assertEqual((badges()["alef"], thanks(a)), (["words"], []))
         a.request("DELETE", "/api/auth/me", json={})
         self.today = D2
         self.assertEqual(by(), [])
-        self.assertEqual(repo().thanked(), set())
+        self.assertEqual(repo().thanked(), {})
 
     def test_reports_are_limited(self):
         d = get_day(D1)

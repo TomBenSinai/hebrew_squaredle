@@ -11,12 +11,14 @@ interface Props {
   onShow: (word: string) => void;
   /** the player wants to say the word doesn't belong in the game */
   onReport?: (word: string) => void;
+  /** on a shared board: who found it */
+  foundBy?: (word: string) => string | null;
 }
 
 const milogUrl = (w: string) => "https://milog.co.il/" + encodeURIComponent(w);
 
 /** A found word's meaning from Milog (through the backend), and a link to the full entry. */
-export function DefinitionModal({ word, onClose, onShow, onReport }: Props) {
+export function DefinitionModal({ word, onClose, onShow, onReport, foundBy }: Props) {
   // keep the last word while the card animates closed
   const [shown, setShown] = useState<string | null>(word);
   const [def, setDef] = useState<Definition | null | "loading">("loading");
@@ -33,10 +35,12 @@ export function DefinitionModal({ word, onClose, onShow, onReport }: Props) {
   const entry = def && def !== "loading" ? def.entries[0] : undefined;
   const sense = entry?.senses[0];
   const reported = hasReported("odd", w);
+  const who = foundBy?.(w);
 
   return (
     <Modal open={!!word} onClose={onClose} title={w} sheetClassName="defcard" layer={30}>
       <div className="defbody">
+        {who && <p className="defwho">מי מצא: <bdi>{who}</bdi></p>}
         {def === "loading" ? (
           <div className="defloading"><Loader label="מחפש הגדרה" /></div>
         ) : entry && sense ? (

@@ -6,6 +6,7 @@ import { IsraelFlag } from "../components/IsraelFlag";
 import { isMamad } from "../lib/mamad";
 import { boardDate } from "../lib/mini";
 import { useTheme } from "../lib/theme";
+import { Avatar } from "./Avatar";
 import { Hanukkiah } from "./Hanukkiah";
 import { MenuPill } from "./SideMenu";
 import "./Masthead.css";
@@ -20,9 +21,11 @@ interface Props {
   account?: { user: User | null; onOpen: () => void };
   /** the switch between ריבועון and ריבועוני; undefined: no ריבועוני today */
   mini?: { on: boolean; locked: boolean; onSwitch: () => void };
+  /** on a shared board: which of the room's boards it is, 1 and on */
+  round?: number;
 }
 
-export function Masthead({ day, isToday, skin, onHelp, account, mini }: Props) {
+export function Masthead({ day, isToday, skin, onHelp, account, mini, round }: Props) {
   const lamp = skin?.name === "hanukkah" && skin.day ? <Hanukkiah lit={skin.day} className="brandlamp" decorative /> : null;
   // account, help and theme: their own pills, or one menu when the header is too
   // narrow for them all (Masthead.css); the switch between boards always stays out
@@ -49,7 +52,10 @@ export function Masthead({ day, isToday, skin, onHelp, account, mini }: Props) {
   const shape = day.shapeName
     && <> · <span className="shape" title="צורת הלוח"><ShapeIcon />{day.shapeName}</span></>;
   return (
-    <MastheadFrame live title={<>ריבועון{lamp}{mamad && <IsraelFlag />}</>} when={mamad ? <>
+    <MastheadFrame live title={<>ריבועון{lamp}{(mamad || round) && <IsraelFlag />}</>} when={round ? <>
+      <b>לוח משותף</b>{` · מספר ${round}`}
+      {shape}
+    </> : mamad ? <>
       <b>לממ״ד</b>{` · לוח ${day.number}`}
       {shape}
     </> : <>
@@ -112,12 +118,17 @@ export function TodayPill({ onClick }: { onClick: () => void }) {
   return <Pill strong className="today" onClick={onClick}>חזרה להיום</Pill>;
 }
 
+/** On a shared board, in the same place: to the day's board, with their place in the room kept. */
+export function DailyPill({ onClick }: { onClick: () => void }) {
+  return <Pill strong className="today" onClick={onClick}>ללוח היומי</Pill>;
+}
+
 /** The leaderboard, in the row under the board; `fresh`: not opened yet, so a dot. */
-export function LeadersPill({ fresh, onClick }: { fresh?: boolean; onClick: () => void }) {
+export function LeadersPill({ fresh, label = "טבלת המובילים", onClick }: { fresh?: boolean; label?: string; onClick: () => void }) {
   return (
-    <Pill className={"round leaders" + (fresh ? " new" : "")} aria-label="טבלת המובילים" onClick={onClick}>
+    <Pill className={"round leaders" + (fresh ? " new" : "")} aria-label={label} onClick={onClick}>
       <TrophyIcon />
-      <span className="tip" aria-hidden="true">טבלת המובילים</span>
+      <span className="tip" aria-hidden="true">{label}</span>
     </Pill>
   );
 }
@@ -135,13 +146,13 @@ export function SharePill({ round, onClick }: { round?: boolean; onClick: () => 
   );
 }
 
-/** Logged out, a person to log in; logged in, their initial on a lit tile. */
+/** Logged out, a person to log in; logged in, their Google photo, or their initial on a lit tile. */
 function AccountPill({ user, onClick }: { user: User | null; onClick: () => void }) {
   const label = user ? "החשבון" : "התחברות";
-  const initial = user && [...(user.name || user.email || "").trim()][0]?.toUpperCase();
+  const name = user?.name || user?.email || "", initial = [...name.trim()][0]?.toUpperCase();
   return (
     <Pill className={"round acct" + (user ? " in" : "")} aria-label={label} title={label} onClick={onClick}>
-      {user ? initial || <PersonIcon /> : <PersonIcon />}
+      {user?.picture ? <Avatar name={name} picture={user.picture} size="fill" /> : initial || <PersonIcon />}
     </Pill>
   );
 }

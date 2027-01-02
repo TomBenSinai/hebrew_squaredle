@@ -69,3 +69,6 @@
 @keyframes giftpulse { to { background: color-mix(in srgb, var(--amber-fill) 30%, var(--amber-soft)); } }
 /* the word given: a small coin after it */
 .wcoin { width: .8em; height: .8em; margin-inline-start: 4px; vertical-align: -.05em; }
+/* on a shared board: the face of whoever found it, if it wasn't this player */
+.wby { display: inline-block; margin-inline-end: 5px; vertical-align: .1em; }
+.wby .avatar { width: 18px; height: 18px; font-size: .62rem; }

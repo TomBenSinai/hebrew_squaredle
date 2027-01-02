@@ -135,6 +135,32 @@ python generate_days.py --pack mamad --force   # all again: resets what players 
 `RIBUON_MAMAD=0` in the server's `.env` (then `up -d`) takes them, and the strip that
 opens them, off the site. Don't delete the files: saved progress is checked against them.
 
+## The shared boards (`themes/together.json`)
+
+The boards for playing together in a room (see [GAME.md](GAME.md#a-shared-board)) are made
+live, by the rules in this theme: a shape picked at random from `boards` with its settings,
+no required words, `avoid` and the 1.7 bonus cap as above, and never with loosened rules.
+`backend/app/make_boards.py` does it in a low-priority process of its own. It keeps 24
+ready in the database, so a room gets its board at once, and makes more when 16 are left.
+A board goes to one room only, and is deleted with it.
+
+The stored ones are for when none is ready: a burst of rooms, a room that skips more than
+40 boards in an hour, or a failed run (it's in the API's log). Nobody has played them, so
+they live in the private `ribuon-boards`, in `together/`, made with its salt (the theme's
+`"private": true`). Without them, as on a fresh clone of this repo, a room only ever gets
+a live board, and with none ready the player is asked to try again in a moment.
+
+```bash
+export RIBUON_BOARDS_DIR=/path/to/ribuon-boards
+python generate_days.py --pack together        # only the missing ones; commit them there
+```
+
+Of these a room gets one that neither it nor anyone in it has played. Add boards at the end of
+the theme's `boards`; don't remake or delete one, since open rooms hold finds on it.
+`RIBUON_ROOMS=0` in the server's `.env` (then `up -d`) takes shared boards off the site;
+`RIBUON_LIVE_BOARDS=0` keeps them, on the stored boards only. Rooms nobody came to for a
+week are deleted every hour, switched off or not.
+
 ## Word lengths vary by day
 
 A board's longest word and how many long words it holds are picked per day, from

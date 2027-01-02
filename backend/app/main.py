@@ -3,7 +3,8 @@
   GET  /api/health                      board counts and the last day of each game, for a monitor
   GET  /api/days                        playable days (newest last) with totals, and today's
                                         ריבועוני's id ("mini-<date>"), if there is one, and the
-                                        shelter boards ("mamad-<n>"), if they're on
+                                        shelter boards ("mamad-<n>"), if they're on,
+                                        and whether shared boards are (`rooms`)
   GET  /api/boards/{date}               letters, shape, counts, and the words hashed (never in the clear)
   POST /api/boards/{date}/check         {path: [cells]} -> main / bonus / not_a_word ... (for clients
                                         that can't check locally)
@@ -26,13 +27,14 @@
   GET  /api/define/{word}               short definition from Milog
   GET  /api/leaderboard/{date}          the day's ranking and the streaks (leaderboard.py)
   GET  /api/leaderboard/{date}/stats    how everyone did on the day, for the progress bar
+  /api/rooms/...                        shared boards: a code, and one board for all (rooms.py)
   /api/auth/...                         optional login (auth.py)
   /api/admin/...                        the admin panel's numbers, for one account (admin.py)
 
 A board's {date} is a date, or "mini-<date>" for ריבועוני, the small board only
 logged-in players get (401 login_required otherwise); only today's is offered,
 but a past one still takes the progress saved late. "mamad-<n>" is a shelter board:
-open to everyone, on no day, never ranked.
+open to everyone, on no day, never ranked. So is "together-...", a room's board.
 
 Progress is the logged-in user's when the request carries a session cookie,
 else the anonymous X-Player-Id's.
@@ -40,6 +42,9 @@ else the anonymous X-Player-Id's.
 
 from __future__ import annotations
 
+import asyncio
+import logging
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -48,17 +53,41 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from wordgame import normalize
 
-from . import admin, auth, config, geo, leaderboard, milog
+from . import admin, auth, config, geo, leaderboard, make_boards, milog, rooms
 from .boards import Day, all_dates, load_day, mamad_boards, mini_today, playable_dates
 from .deps import current_player, current_user, day, player_key, repo
+from .deps import rooms as room_repo
 
-app = FastAPI(title="Ribuon API")
+log = logging.getLogger("uvicorn.error")
+
+
+async def _tidy_rooms() -> None:
+    """Old rooms go, names and all, even if no one opens a new one or rooms are off."""
+    while True:
+        try:
+            await asyncio.to_thread(room_repo().purge)
+        except Exception as e:
+            log.error("could not delete old rooms: %s", e)
+        await asyncio.sleep(3600)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    if rooms.rooms_on():
+        make_boards.stock.top_up(room_repo())        # ready before the first room asks
+    tidy = asyncio.create_task(_tidy_rooms())
+    yield
+    tidy.cancel()
+
+
+app = FastAPI(title="Ribuon API", lifespan=lifespan)
 if config.CORS_ORIGINS:
     app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS,
                        allow_methods=["*"], allow_headers=["*"])
 app.include_router(auth.router)
 app.include_router(leaderboard.router)
 app.include_router(admin.router)
+app.include_router(rooms.router)
 
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 
@@ -127,7 +156,8 @@ def health():
 def days():
     dates = playable_dates()          # one scan of boards/daily for the whole list
     return {"today": config.today(), "days": [load_day(d).summary(dates[0]) for d in dates],
-            "mini": mini_today(), "mamad": [d.summary() for d in mamad_boards()]}
+            "mini": mini_today(), "mamad": [d.summary() for d in mamad_boards()],
+            "rooms": rooms.rooms_on()}
 
 
 @app.get("/api/boards/{date}")

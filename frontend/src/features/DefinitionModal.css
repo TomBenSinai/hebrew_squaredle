@@ -1,6 +1,7 @@
 .modal .sheet.defcard { height: auto; max-height: min(80%, 560px); max-width: 460px; }
 .defbody { padding: 14px 22px 22px; overflow-y: auto; display: grid; gap: 10px; }
 .defmeta { color: var(--muted); font-size: .95rem; margin: 0; min-height: 1.4em; }
+.defwho { margin: 0; font-weight: 600; }
 .defmeta b { color: var(--ink); font-weight: 600; }
 .deftext { font-size: 1.2rem; line-height: 1.55; margin: 0; }
 .defloading { padding: 18px 0 10px; }

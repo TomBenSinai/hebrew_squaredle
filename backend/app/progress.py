@@ -226,10 +226,13 @@ class ProgressRepo:
             db.executemany("UPDATE reporters SET seen = 1 WHERE player_id = ? AND word = ? AND thanked",
                            [(player, w) for w in words])
 
-    def thanked(self) -> set[str]:
-        """Everyone who was ever thanked."""
+    def thanked(self) -> dict[str, list[tuple[str, str]]]:
+        """Everyone who was ever thanked -> the (word, kind) they were thanked for, oldest report first."""
+        out: dict[str, list[tuple[str, str]]] = {}
         with self._tx() as db:
-            return {r["player_id"] for r in db.execute("SELECT DISTINCT player_id FROM reporters WHERE thanked")}
+            for r in db.execute("SELECT player_id, word, kind FROM reporters WHERE thanked ORDER BY rowid"):
+                out.setdefault(r["player_id"], []).append((r["word"], r["kind"]))
+        return out
 
     def choose(self, words: list[str], choice: str | None) -> None:
         """The admin's answer on `words`; None takes it back."""

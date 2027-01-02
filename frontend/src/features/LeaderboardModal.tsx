@@ -166,7 +166,7 @@ function Row({ row, index, onAward, children }:
           ? <><span className="avatar sm empty" aria-hidden="true" />
               <span className="leadname">אתם <span className="leadtag">כאן הייתם</span></span></>
           : <><Avatar name={row.name} picture={row.picture} /><bdi className="leadname">{row.name}</bdi>
-              <AwardBadges badges={row.badges} name={row.name} onOpen={onAward} /></>}
+              <AwardBadges badges={row.badges} helped={row.helped} name={row.name} onOpen={onAward} /></>}
       </span>
       <span className="leadscore">{children}</span>
     </li>

@@ -3,6 +3,7 @@ import type { AuthInfo } from "../api/types";
 import {
   forgetProgress, playerId, progressStore, restartDevice, setLoggedIn, wasLoggedIn,
 } from "./progressStore";
+import { sendRoomFinds } from "./useRoom";
 
 /**
  * Optional login. The server keeps the session in an HttpOnly cookie and files
@@ -110,12 +111,12 @@ export class NotSyncedError extends Error {}
 
 /**
  * Log out and wipe this device, then reload as a new anonymous player. Refuses
- * (NotSyncedError) while something played here hasn't reached the account,
- * since the wipe would lose it.
+ * (NotSyncedError) while something played here, a shared board's words included, hasn't reached the
+ * server, since the wipe would lose it.
  */
 export async function logOut(): Promise<void> {
   await progressStore.sync();
-  if (!progressStore.allSent) throw new NotSyncedError();
+  if (!progressStore.allSent || !(await sendRoomFinds())) throw new NotSyncedError();
   await api.auth.logout();
   restartDevice();
 }

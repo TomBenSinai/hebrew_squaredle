@@ -83,6 +83,43 @@ Everyone else still sees the place they would have, as a dashed "כאן היית
 into the list where they'd rank, and a button to log in or add their name. Clearing
 the name takes the player off the list.
 
+An award beside a name opens its card. שמונה נרות is for a whole Hanukkah solved; מילה
+טובה is for a reported word the admin said thanks for, and its card lists those words:
+the ones they suggested and the ones they commented on. A word that's on today's board
+joins the list only tomorrow, so the card never gives an answer away.
+
+## A shared board
+
+Everyone in the shelter on one board, each on their own phone. Someone opens a room
+(לוח משותף, in the welcome card and in the לוחות ממ"ד card) and gets a 5-digit code;
+the others type it, with a name, or open the invitation link (`/?room=12345`). Opening one takes an
+account; joining with a code doesn't, and the card recommends one: a guest who logs in
+keeps their place and words, and can go on from any device.
+
+- A word anyone finds counts for all of them, within about 2 seconds. It plays on everyone
+  else's board: the letters light up one after another in the finder's colour, with a tag
+  of their name and the word. Swiping goes on through it; of a pile that came at once
+  (back from a screen that was off) only the last ones play.
+- The strip under the header shows the code, the last word someone else found, and who is
+  here. The word list has a small picture of the finder beside each word that isn't yours,
+  and a word's definition card says who found it.
+- Each game has its own table, מי מצא מה: the players by how many words they found (then
+  by bonus words), each one's share, and, under their name, every word they found and
+  their longest. From the second board on it also ranks them over all the room's boards.
+  It's in the room's card (tap the strip), and behind the trophy, which in a room opens it
+  instead of the daily leaderboard.
+- With no reception the game goes on: words found wait on the device and are sent when
+  it's back.
+- Solving the board shows the same table. לוח חדש לכולם moves the whole room to
+  a new board, made live for them; before the board is solved it asks first.
+- ללוח היומי, in the row under the board, goes to the day's board and keeps the player's
+  place in the room; ללוח המשותף, beside the strip on the day's board, comes back to it.
+  For whoever isn't in a room the same button says לוח משותף, and opens the way in.
+- A reload comes back to the room (or to the day's board, for whoever went there). יציאה in
+  the room's card leaves it for good, once the server has every word found. Leaving keeps the words found; the code lets you back in.
+- Up to 30 players. It's outside the leaderboard, the streaks and the player's own
+  progress. A room closes after a week with nobody playing in it.
+
 ## How everyone did
 
 A small globe rides the progress bar at the average progress of everyone who played

@@ -107,7 +107,7 @@ are the record players' progress and the leaderboard are checked against.
 ## 6. Keeping the schedule ahead
 
 The live boards are in a private repo, `ribuon-boards`, since each file holds the
-day's answers (docs/BOARDS.md). Clone it beside this one on the server and set
+day's answers (docs/BOARDS.md); `together/` there has the boards rooms fall back on. Clone it beside this one on the server and set
 `RIBUON_BOARDS_DIR` to it in `.env`. Without that, `docker-compose.prod.yml` serves the
 old sample boards in `boards/`, and `docker-compose.behind-proxy.yml` won't start.
 

@@ -61,6 +61,7 @@ class Base(unittest.TestCase):
         self.addCleanup(patcher.stop)
         deps.repo.cache_clear()
         deps.accounts.cache_clear()
+        deps.rooms.cache_clear()
         auth.ip_limit.reset()
         self.sent: list[tuple[str, str]] = []
         send = mock.patch.object(mailer, "send_login_link", lambda to, token: self.sent.append((to, token)))
