@@ -16,6 +16,8 @@ export interface DaysResponse {
   days: DaySummary[];
   /** today's ריבועוני ("mini-<date>"), for logged-in players; null with none made (missing from older APIs) */
   mini?: string | null;
+  /** the shelter boards ("mamad-<n>"), in order; empty when they're off (missing from older APIs) */
+  mamad?: DaySummary[];
 }
 
 export interface PublicBoard extends DaySummary {

@@ -19,6 +19,7 @@ python generate_days.py --date YYYY-MM-DD --shape heart       # one special day 
 python generate_days.py --date YYYY-MM-DD --theme sukkot      # themed day
 python generate_days.py --show YYYY-MM-DD | --shapes | --presets
 python generate_days.py --mini --days 60         # ריבועוני: plain 3x3 boards into boards/mini/ (no schedule/themes)
+python generate_days.py --pack mamad                # the shelter boards, boards/mamad/ (docs/BOARDS.md); on no day, not ranked
 python build_wordlists.py                          # rebuild data/main.txt, bonus.txt, blocked_forms.txt, unlisted.tsv (online)
 python add_words.py [--write]                      # put data/player_words.txt on upcoming boards already made
 docker compose exec backend python -m app.accepted # words accepted in the admin panel, as lines for player_words.txt

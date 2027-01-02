@@ -120,6 +120,20 @@ Then: `python generate_days.py --date 2026-09-19 --theme yomkippur`.
    little room left to hit an exact longest word), lower `min_long_words` /
    `min_longest`, or raise `max_same_letter` in the theme `settings`.
 
+## The shelter boards (`themes/mamad.json`)
+
+Seven 5x5 boards that belong to no day: open to everyone, never ranked. The theme's
+`boards` holds one list of required words per board, and `avoid` the word starts that
+get a board made again (casualties). They live in this repo, `boards/mamad/`.
+
+```bash
+python generate_days.py --pack mamad           # only the missing ones
+python generate_days.py --pack mamad --force   # all again: resets what players found on them
+```
+
+`RIBUON_MAMAD=0` in the server's `.env` (then `up -d`) takes them, and the strip that
+opens them, off the site. Don't delete the files: saved progress is checked against them.
+
 ## Word lengths vary by day
 
 A board's longest word and how many long words it holds are picked per day, from

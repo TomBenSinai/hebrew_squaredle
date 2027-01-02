@@ -1,0 +1,43 @@
+.ilflag { display: block; flex: none; height: 1em; width: auto; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 56, 184, .35); }
+
+/* the strip: the flag's blue on any theme, one slim row so the board keeps its size */
+.mamadstrip {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; min-height: 40px; padding: 6px 12px;
+  border: 0; border-radius: 10px;
+  background: #0038B8; color: #FFFFFF;
+  text-align: start; cursor: pointer;
+}
+/* framed in white, or its blue stripes run into the strip */
+.mamadstrip .ilflag { height: 21px; box-shadow: 0 0 0 2px #FFFFFF; }
+.mamadstrip b { font-family: var(--display); font-weight: 800; font-size: 1.1rem; line-height: 1; }
+.mamadgo { margin-inline-start: auto; font-weight: 600; font-size: .92rem; text-decoration: underline; text-underline-offset: 3px; }
+@media (hover: hover) { .mamadstrip:hover { background: #002F9C; } }
+
+/* beside the name, on a shelter board */
+.masthead .ilflag { display: inline-block; height: .8em; margin-inline-start: .35em; vertical-align: -.04em; }
+
+.modal .sheet.mamadcard { height: auto; max-height: min(92%, 620px); max-width: 420px; }
+.mamadtitle { display: flex; align-items: center; gap: 12px; }
+.mamadtitle .ilflag { height: 30px; }
+.mamadlead { margin: 12px 0 16px; font-size: 1.05rem; line-height: 1.45; }
+.mamadgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+.mamadtile {
+  display: grid; justify-items: center; gap: 4px;
+  min-width: 0; padding: 12px 8px;
+  border: 1.5px solid var(--line); border-radius: 10px;
+  background: var(--paper); cursor: pointer;
+}
+.mamadtile b { font-family: var(--display); font-weight: 800; font-size: 1.6rem; line-height: 1; }
+.mamadcount { color: var(--muted); font-size: .82rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mamadtile .pbar.slim { width: 100%; }
+.mamadtile:hover, .mamadtile.current { border-color: var(--ink); }
+.mamadtile.current { background: var(--cobalt-soft); }
+.mamadtile.current .pbar.slim { background: var(--paper); }
+.mamadtile.done .mamadcount { color: var(--ink); font-weight: 600; }
+.mamadfine { margin: 6px 0 0; color: var(--muted); font-size: .92rem; line-height: 1.45; }
+.modal.open .mamadtile { animation: rise .36s var(--ease-out) both; animation-delay: calc(90ms + var(--i) * 35ms); }
+
+.finishmamad { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 14px 0 0;
+  font-family: var(--display); font-weight: 800; font-size: 1.3rem; }
+.finishmamad .ilflag { height: 24px; }

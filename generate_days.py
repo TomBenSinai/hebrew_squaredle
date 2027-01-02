@@ -14,6 +14,7 @@ shapes.json, themes in themes/*.json.
   python generate_days.py --shapes                          # show the shape library
   python generate_days.py --show 2026-09-19                 # print a stored board
   python generate_days.py --mini --days 60                  # ריבועוני: the 3x3 board for logged-in players
+  python generate_days.py --pack mamad                      # the shelter boards, boards/mamad/1.json...
 
 --date makes a one-day change and records it in schedule.json (so later bulk
 runs keep it); add --no-save to just print the board (nothing is written).
@@ -31,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
 import json
 import os
 import statistics
@@ -41,7 +43,7 @@ from multiprocessing import Pool
 from pathlib import Path
 
 from wordgame import (PRESETS, Board, Lexicon, Settings, Shape, Theme, daily_board,
-                      format_grid, save_board, settings_for)
+                      format_grid, generate, normalize, save_board, settings_for)
 
 HERE = Path(__file__).parent
 # ריבועוני is meant to be light: only fairly common words count as main (rarer
@@ -192,6 +194,54 @@ def secret_salt(boards: Path, mini: bool = False) -> str:
     return f"{secret}:{base}"
 
 
+# ------------------------------------------------------------------ packs
+
+PACK_TRIES = 60
+
+
+def _make_pack_board(job):
+    """Board `n` of a pack, made again until no main word starts with one of the
+    theme's `avoid` stems."""
+    name, n, out = job
+    raw = json.loads((HERE / "themes" / f"{name}.json").read_text(encoding="utf-8"))
+    theme = replace(load_theme(name), required=tuple(raw["boards"][n - 1]))
+    s = settings_for(resolve_shape(theme.shape, load_shapes()), _lex, **raw.get("settings", {}))
+    s = replace(s, theme=theme)
+    avoid = tuple(normalize(w) for w in raw.get("avoid", ()))
+    for t in range(PACK_TRIES):
+        seed = int.from_bytes(hashlib.sha256(f"{SALT}:{name}:{n}:{t}".encode()).digest()[:8], "big")
+        try:
+            board = generate(seed, _lex, s, f"{name}-{n}")
+        except RuntimeError:
+            continue
+        if not any(normalize(w).startswith(avoid) for w in board.main):
+            save_board(board, out)
+            return n, board, t + 1
+    return n, None, PACK_TRIES
+
+
+def make_pack(name: str, data: str, force: bool, workers: int | None) -> None:
+    load_theme(name)                                 # fail early on a bad name
+    raw = json.loads((HERE / "themes" / f"{name}.json").read_text(encoding="utf-8"))
+    if not raw.get("boards"):
+        raise SystemExit(f"themes/{name}.json has no `boards` list, so it isn't a pack")
+    out = HERE / "boards" / name
+    out.mkdir(parents=True, exist_ok=True)
+    jobs = [(name, n, out / f"{n}.json") for n in range(1, len(raw["boards"]) + 1)
+            if force or not (out / f"{n}.json").exists()]
+    print(f"{len(jobs)} board(s) to generate -> {out}")
+    if not jobs:
+        return
+    with Pool(workers, initializer=_init, initargs=(data,)) as pool:
+        for n, board, tries in pool.imap(_make_pack_board, jobs):
+            if board is None:
+                print(f"  {n}: FAILED after {tries} tries")
+                continue
+            print(f"  {n}: {len(board.main)} main, {len(board.bonus)} bonus, try {tries}, "
+                  f"theme words: {' '.join(board.theme['words'])}"
+                  + (f", loosened: {'; '.join(board.relaxed)}" if board.relaxed else ""))
+
+
 # ------------------------------------------------------------------ CLI
 
 def show_shapes() -> None:
@@ -224,6 +274,8 @@ def main() -> None:
     p.add_argument("--theme", help="theme file name from themes/ (without .json)")
     p.add_argument("--mini", action="store_true",
                    help="ריבועוני: 3x3 boards into boards/mini/, ignoring schedule.json")
+    p.add_argument("--pack", metavar="THEME",
+                   help="make the numbered boards of a theme that has a `boards` list, into boards/THEME/")
     p.add_argument("--out", help="where the boards go (default boards/daily, or boards/mini with --mini)")
     p.add_argument("--data", default=str(HERE / "data"))
     p.add_argument("--salt", help="change to get a completely different sequence of boards (default: salt.txt in the boards folder)")
@@ -241,6 +293,9 @@ def main() -> None:
         p.error("--no-save only works with --date")
     if a.mini and (a.shape or a.size or a.theme):
         p.error("--mini is always a plain 3x3: no --shape, --size or --theme")
+    if a.pack:
+        make_pack(a.pack, a.data, a.force, a.workers)
+        return
     out = Path(a.out or BOARDS / ("mini" if a.mini else "daily"))
 
     if a.shapes:

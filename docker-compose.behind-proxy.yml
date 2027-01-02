@@ -22,6 +22,7 @@ services:
       - ribuon-db:/data               # ribuon.db, the players' progress
     environment:
       RIBUON_DB: /data/ribuon.db
+      RIBUON_MAMAD: ${RIBUON_MAMAD:-1}  # 0 takes the shelter boards off the site
       RIBUON_BOARDS: /boards/daily
       RIBUON_MINI_BOARDS: /boards/mini
       # Optional login (docs/DEPLOY.md, "Login"): set these in .env. Left empty,
