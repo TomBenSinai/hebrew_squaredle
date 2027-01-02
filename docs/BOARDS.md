@@ -144,9 +144,19 @@ no required words, `avoid` and the 1.7 bonus cap as above, and never with loosen
 ready in the database, so a room gets its board at once, and makes more when 16 are left.
 A board goes to one room only, and is deleted with it.
 
+They're small, 12-17 letters and 20-32 main words, for about ten minutes with a few players.
+A change to the theme reaches only boards made after it, so clear the ready ones too (not
+those already in a room) and restart, which makes new ones:
+
+```bash
+docker compose exec backend python -c "from app.deps import rooms
+with rooms()._tx() as db: db.execute('DELETE FROM live_boards WHERE code IS NULL')"
+```
+
 The stored ones are for when none is ready: a burst of rooms, a room that skips more than
 40 boards in an hour, or a failed run (it's in the API's log). Nobody has played them, so
-they live in the private `ribuon-boards`, in `together/`, made with its salt (the theme's
+they live in the private `ribuon-boards`, in `together/` (the 30 there were made before, with
+30-95 main words), made with its salt (the theme's
 `"private": true`). Without them, as on a fresh clone of this repo, a room only ever gets
 a live board, and with none ready the player is asked to try again in a moment.
 

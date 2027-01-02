@@ -90,7 +90,8 @@ joins the list only tomorrow, so the card never gives an answer away.
 
 ## A shared board
 
-Everyone in the shelter on one board, each on their own phone. Someone opens a room
+Everyone in the shelter on one board, each on their own phone. The boards are small, about ten
+minutes for a few players. Someone opens a room
 (לוח משותף, in the welcome card and in the לוחות ממ"ד card) and gets a 5-digit code;
 the others type it, with a name, or open the invitation link (`/?room=12345`). Opening one takes an
 account; joining with a code doesn't, and the card recommends one: a guest who logs in
