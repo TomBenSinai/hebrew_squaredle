@@ -323,7 +323,7 @@ def stats(days: int = Query(30, ge=7, le=90), mini: bool = False, _: dict = Depe
     }
 
 
-# players in a room: each size up to this one on its own, then all the bigger ones together
+# players in a room: each size below this one on its own, then this many or more together
 BIG_ROOM = 8
 
 

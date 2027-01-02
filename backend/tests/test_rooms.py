@@ -281,6 +281,11 @@ class TestRooms(Base):
         with deps.rooms()._tx() as db:
             db.execute("ALTER TABLE rooms DROP COLUMN opened")
             db.execute("ALTER TABLE rooms DROP COLUMN done")
+        # the server stops halfway: nothing of it stays, and the next start does it all
+        with mock.patch.object(room_repo, "datetime", None), self.assertRaises(AttributeError):
+            room_repo.RoomRepo(config.DB_PATH)
+        with deps.rooms()._tx() as db:
+            self.assertNotIn("opened", {r["name"] for r in db.execute("PRAGMA table_info(rooms)")})
         room_repo.RoomRepo(config.DB_PATH)
         with deps.rooms()._tx() as db:
             row = tuple(db.execute("SELECT opened, done FROM rooms").fetchone())

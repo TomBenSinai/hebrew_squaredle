@@ -112,6 +112,8 @@ class RoomRepo:
         self._lock = threading.Lock()
         with self._tx() as db:
             db.executescript(SCHEMA)
+            # sqlite3 opens no transaction for an ALTER: without this, stopping halfway would leave half of it
+            db.execute("BEGIN IMMEDIATE")
             if "opened" not in {r["name"] for r in db.execute("PRAGMA table_info(rooms)")}:
                 self._add_counts(db)
 

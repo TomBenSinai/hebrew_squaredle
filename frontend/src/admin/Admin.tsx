@@ -28,6 +28,9 @@ export default function Admin() {
   const [tick, setTick] = useState(0);
   // the board whose words show; null: the newest
   const [picked, setPicked] = useState<string | null>(null);
+  // today's words stay covered until asked for: the admin plays too. Kept here, so going
+  // to another tab and back doesn't cover them again
+  const [peek, setPeek] = useState<string | null>(null);
   const page = useRef<HTMLDivElement>(null);
 
   useEffect(() => { document.title = "ניהול · ריבועון"; }, []);
@@ -104,7 +107,7 @@ export default function Admin() {
             <Trend stats={stats} picked={dayId} onPick={setPicked} onOpen={() => go("boards")} />
           </>}
           {tab === "boards" && <>
-            {dayId && <DayCard id={dayId} tick={tick} onPick={setPicked} />}
+            {dayId && <DayCard id={dayId} tick={tick} onPick={setPicked} peek={peek} onPeek={setPeek} />}
             <Boards stats={stats} onPick={id => { setPicked(id); page.current?.scrollTo(0, 0); }} />
           </>}
           {tab === "words" && <>
@@ -187,11 +190,10 @@ function Trend({ stats, picked, onPick, onOpen }:
   );
 }
 
-function DayCard({ id, tick, onPick }: { id: string; tick: number; onPick: (id: string) => void }) {
+function DayCard({ id, tick, onPick, peek, onPeek }:
+  { id: string; tick: number; onPick: (id: string) => void; peek: string | null; onPeek: (id: string) => void }) {
   const [day, setDay] = useState<AdminDay | null>(null);
   const [failed, setFailed] = useState(false);
-  // today's words stay covered until asked for: the admin plays too
-  const [peek, setPeek] = useState<string | null>(null);
   useEffect(() => {
     let stale = false;
     setFailed(false);
@@ -235,7 +237,7 @@ function DayCard({ id, tick, onPick }: { id: string; tick: number; onPick: (id: 
           {covered ? (
             <div className="admcover">
               <p>כאן מופיעות המילים של הלוח של היום, ועוד לא סיימתם אותו.</p>
-              <button type="button" className="btn" onClick={() => setPeek(day.id)}>הצגת המילים</button>
+              <button type="button" className="btn" onClick={() => onPeek(day.id)}>הצגת המילים</button>
             </div>
           ) : (
             <div className="admcols">
